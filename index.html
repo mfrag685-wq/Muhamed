@@ -1612,7 +1612,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
     <div id="accSupBlock"><div class="sec-title">أرصدة الموردين (مستحق عليك)</div>
       <div class="table-scroll"><table>
         <thead><tr><th class="name">المورد</th><th>المشتريات</th><th>المرتجعات</th><th>صافي المستحق</th>
-          <th>افتتاحي</th><th>المسدد</th><th>الرصيد</th><th>كشف</th></tr></thead>
+          <th>افتتاحي</th><th>المسدد</th><th>خصم مكتسب</th><th>الرصيد</th><th>كشف</th></tr></thead>
         <tbody id="tbSuppliers"></tbody></table></div></div>
     <div id="accClBlock"><div class="sec-title alt">أرصدة العملاء (مستحق لك)</div>
       <div class="table-scroll"><table>
@@ -2452,7 +2452,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-28-b';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-28-c';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -9611,18 +9611,18 @@ function renderAccounts(){
   tg('accPayTitle',full); tg('accPayBox',full);
   fillSelect('accSupGroup',groupOpts('sup','كل مجموعات الموردين'));
   fillSelect('accClGroup',groupOpts('cl','كل مجموعات العملاء'));
-  var t=partyTotals(),h='',A=0,B=0,C=0,D=0,OA=0;
+  var t=partyTotals(),h='',A=0,B=0,C=0,D=0,OA=0,DSs=0;
   var q=(val('accSearch')||'').trim(), sg=val('accSupGroup'), cg=val('accClGroup');
   db.suppliers.forEach(function(s){
     if(q&&s.name.indexOf(q)<0) return;
     if(sg&&s.groupId!==+sg) return;
-    var v=t.sup[s.id],net=v.buy-v.ret,bal=net+v.opening-v.paid+(v.adj||0); A+=v.buy;B+=v.ret;C+=v.paid;D+=bal;OA+=v.opening;
+    var v=t.sup[s.id],sdisc=+v.disc||0,net=v.buy-v.ret,bal=supBal(v); A+=v.buy;B+=v.ret;C+=v.paid;D+=bal;OA+=v.opening;DSs+=sdisc;   /* نفس معادلة الكشف والتقارير (تشمل الخصم المكتسب والتسويات) */
     h+='<tr><td class="name">'+esc(s.name)+'</td><td>'+money(v.buy)+'</td><td>'+money(v.ret)+'</td><td>'+money(net)+'</td>'
-      +'<td class="muted">'+money(v.opening)+'</td><td>'+money(v.paid)+'</td><td class="'+balCls(bal)+'">'+money(bal)+'</td>'
+      +'<td class="muted">'+money(v.opening)+'</td><td>'+money(v.paid)+'</td><td class="'+(sdisc>0.005?'':'muted')+'" style="'+(sdisc>0.005?'color:#1f7a45;font-weight:700':'')+'">'+money(sdisc)+'</td><td class="'+balCls(bal)+'">'+money(bal)+'</td>'
       +'<td><button class="btn-sm" onclick="showLedger(\'supplier\','+s.id+')">عرض</button></td></tr>';
   });
-  document.getElementById('tbSuppliers').innerHTML=h?h+'<tr class="total-row"><td>الإجمالي'+(sg?' — '+esc(groupName('sup',sg)):'')+'</td><td>'+money(A)+'</td><td>'+money(B)+'</td><td>'+money(A-B)+'</td><td>'+money(OA)+'</td><td>'+money(C)+'</td><td>'+money(D)+'</td><td></td></tr>'
-    :'<tr><td colspan="8" class="empty">لا يوجد موردون مطابقون.</td></tr>';
+  document.getElementById('tbSuppliers').innerHTML=h?h+'<tr class="total-row"><td>الإجمالي'+(sg?' — '+esc(groupName('sup',sg)):'')+'</td><td>'+money(A)+'</td><td>'+money(B)+'</td><td>'+money(A-B)+'</td><td>'+money(OA)+'</td><td>'+money(C)+'</td><td>'+money(DSs)+'</td><td>'+money(D)+'</td><td></td></tr>'
+    :'<tr><td colspan="9" class="empty">لا يوجد موردون مطابقون.</td></tr>';
   var h2='',E=0,F=0,G=0,H=0,OB=0,DS=0;
   db.clients.forEach(function(c){
     if(q&&c.name.indexOf(q)<0) return;
@@ -13045,7 +13045,7 @@ function tableData(kind){
     head=['الجهة','النوع','الإجمالي شامل الضريبة','المرتجعات','الرصيد الافتتاحي','المسدد/المحصّل','خصومات','الرصيد الحالي'];
     var pt=partyTotals();
     db.suppliers.forEach(function(s){ var v=pt.sup[s.id];
-      rows.push([s.name,'مورد',v.buy,v.ret,v.opening,v.paid,0,supBal(v)]); });
+      rows.push([s.name,'مورد',v.buy,v.ret,v.opening,v.paid,+v.disc||0,supBal(v)]); });
     db.clients.forEach(function(c){ var v=pt.cl[c.id],disc=+v.disc||0;
       rows.push([c.name,'عميل',v.sell,v.ret,v.opening,v.recv,disc,clBal(v)]); }); }
   return {head:head,rows:rows,title:title};
