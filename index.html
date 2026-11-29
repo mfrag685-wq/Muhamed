@@ -2453,7 +2453,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-29-a';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-29-b';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -14325,7 +14325,10 @@ function splitApplyRemote(){
 function splitPrune(){ if(splitIsAdmin||!db.departments) return; var ch=false;
   Object.keys(db.departments).forEach(function(k){ if(splitAllowed.indexOf(k)<0&&Object.keys(db.departments).length>1){
     try{ var dj=JSON.stringify(db.departments[k]); if(/"id"/.test(dj)) localStorage.setItem('veg_erp_pruned_'+k,JSON.stringify({at:nowTs(),dept:db.departments[k]})); }catch(e){}   /* نسخة محلية قبل الإزالة — لا يضيع ما لم يُرفع */
-    if(!_pruneLogged[k]){ _pruneLogged[k]=1; try{ log('data','الحماية','أُزيل قسم «'+deptName(k)+'» من هذا الجهاز لعدم وجود صلاحية خادم له — حُفظت نسخة محلية منه'); }catch(e){} }
+    /* إزالة روتينية على جهاز موظف مقيّد: تُسجَّل مرة واحدة فقط لكل قسم على كل جهاز كل 30 يوماً (بدل كل دخول) وفقط إن كان القسم يحوي سجلات */
+    try{ var hasRec=false; DEPT_BOOKS.forEach(function(b){ if((db.departments[k][b]||[]).length) hasRec=true; });
+      var lk='veg_erp_prunelog_'+k, last=+(localStorage.getItem(lk)||0), nowMs=Date.now();
+      if(hasRec&&!_pruneLogged[k]&&nowMs-last>30*864e5){ _pruneLogged[k]=1; localStorage.setItem(lk,String(nowMs)); log('data','الحماية','أُزيل قسم «'+deptName(k)+'» من هذا الجهاز لعدم وجود صلاحية خادم له — حُفظت نسخة محلية منه'); } _pruneLogged[k]=1; }catch(e){}
     delete db.departments[k]; ch=true; } });
   if(ch){ try{ if(!db.departments[db.activeDept]) loadDept(Object.keys(db.departments)[0]); resetKnownIds();
       var st=JSON.stringify(serializeDB()); _lastLocalStr=st; lsSet(KEY,st);   /* لا تبقى نسخة محلية من أقسام غير مسموحة على جهاز الموظف */
