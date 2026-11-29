@@ -2123,6 +2123,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
         <option value="accountant">محاسب — تشغيل وتقارير</option>
         <option value="entry">مدخل بيانات — إدخال فقط</option>
         <option value="buyer">مدخل مشتريات اليوم — المورد والصنف والكمية فقط</option>
+        <option value="taxacc">محاسب الفواتير الضريبية — مراجعة الأسعار وتعديلها وتأكيد التسجيل بالحسابات (الوصول بصلاحية مستقلة)</option>
         <option value="loader">مدخل البرادات — التحميل فقط</option>
         <option value="receiver">موظف التسليم — تأكيد الطبالي والعدد والوزن فقط</option>
         <option value="viewer">مطّلع — عرض فقط</option>
@@ -2452,7 +2453,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-28-c';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-29-a';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -2494,7 +2495,7 @@ var _deviceSalt=(function(){ try{ var k='veg_erp_dev_salt', s=localStorage.getIt
   return (+s)%1000; }catch(e){ return Math.floor(Math.random()*1000); } })();
 function uid(){ var t=Date.now()*1000+_deviceSalt; if(t<=_uidSeq) t=_uidSeq+1; _uidSeq=t; return t; }
 
-var ROLES={admin:'مدير النظام',manager:'مدير عام',accountant:'محاسب',entry:'مدخل بيانات',buyer:'مدخل مشتريات اليوم',loader:'مدخل البرادات',receiver:'موظف التسليم',viewer:'مطّلع',custom:'مخصص'};
+var ROLES={admin:'مدير النظام',manager:'مدير عام',accountant:'محاسب',entry:'مدخل بيانات',buyer:'مدخل مشتريات اليوم',taxacc:'محاسب الفواتير الضريبية',loader:'مدخل البرادات',receiver:'موظف التسليم',viewer:'مطّلع',custom:'مخصص'};
 var PERM_KEYS=[
  ['dash','عرض الملخص (لوحة المؤشرات)'],
  ['purchases','المشتريات'],['sales','المبيعات'],['returns','المرتجعات'],['stock','المخزون'],
@@ -2504,6 +2505,9 @@ var PERM_KEYS=[
  ['accSuppliers','اطّلاع: أرصدة الموردين فقط'],['accClients','اطّلاع: أرصدة العملاء فقط'],
  ['seeall','رؤية كل إدخالات المستخدمين (تجاوز العزل)'],
  ['taxRecv','تأكيد وصول الفواتير الضريبية للموردين'],
+ ['taxView','الفواتير الضريبية — دخول الشاشة ومراجعة الفواتير والأسعار (قراءة)'],
+ ['taxPrice','الفواتير الضريبية — تعديل رقم الفاتورة وأسعار الأصناف وطريقة الضريبة'],
+ ['taxAcc','الفواتير الضريبية — تأكيد تسجيل الفاتورة بنظام الحسابات'],
  ['quickBuy','مشتريات اليوم — إدخال سريع فقط (المورد والصنف والكمية)'],
  ['loadsEntry','إدخال البرادات (التحميل: الصنف والطبالي والعدد)'],
  ['loadsRecv','تأكيد تسليم البرادات (الطبالي والعدد والوزن لكل صنف)'],
@@ -2519,6 +2523,7 @@ function preset(role){
   else if(role==='accountant'){ ['dash','purchases','sales','returns','stock','itemdiag','expenses','accounts','reports','income','master','canAdd','canEdit','canExport'].forEach(function(k){p[k]=true;}); }
   else if(role==='entry'){ ['dash','purchases','sales','returns','stock','reports','canAdd'].forEach(function(k){p[k]=true;}); }
   else if(role==='buyer'){ p.quickBuy=true; }
+  else if(role==='taxacc'){ p.taxView=true; p.taxPrice=true; p.taxAcc=true; }   /* بلا «تأكيد الوصول» — تُمنح منفصلة */
   else if(role==='loader'){ p.loadsEntry=true; }
   else if(role==='receiver'){ p.loadsRecv=true; }   /* موظف التسليم: يقرأ البرادات ويؤكد الطبالي والعدد والوزن */   /* موظف التحميل: البرادات فقط */   /* موظف بسيط: مشتريات اليوم فقط */
   else if(role==='viewer'){ ['dash','stock','reports','income','canExport'].forEach(function(k){p[k]=true;}); }
@@ -4502,7 +4507,7 @@ function renderTaxTrack(){
   var box=document.getElementById('taxTrackBox'); if(!box) return;
   document.querySelectorAll('#purchaseFormBox .tt-only').forEach(function(e){ e.classList.toggle('hidden',!ttOn()); });
   var qb=document.getElementById('quickBuyBox');
-  if(!ME||!(can('purchases')||can('quickBuy'))){ box.innerHTML=''; if(qb){ qb.classList.add('hidden'); qb.innerHTML=''; } return; }
+  if(!ME||!(can('purchases')||can('quickBuy')||can('taxView')||can('taxPrice')||can('taxAcc')||can('taxRecv'))){ box.innerHTML=''; if(qb){ qb.classList.add('hidden'); qb.innerHTML=''; } return; }
   var pan=document.getElementById('purchases'); if(pan) pan.classList.toggle('qb-only',purchLimited());
   if(!ttOn()){
     box.innerHTML=(ME.role==='admin')?'<div class="tt-off"><span>📑 متابعة الفواتير الضريبية للموردين غير مفعّلة في قسم «'+esc(deptName(db.activeDept))+'»</span> <button class="btn-sm" onclick="ttToggle(true)">تفعيل لهذا القسم</button></div>':'';
@@ -4546,8 +4551,8 @@ function renderTaxTrack(){
           +'<td>'+(st==='wait'?'<span class="pill '+(dd>=7?'pill-bad':'pill-warn')+'">⏳ لم تصل</span>':'<span class="pill pill-ok">✅ '+esc(r.tax.no||r.no||'')+'</span>')+(r.acc?' <span class="pill" style="background:#e8f0fb;color:#1d4f91" title="سُجّلت بنظام الحسابات '+esc(r.acc.at||'')+(r.acc.by?' — '+esc(r.acc.by):'')+'">📒 بالحسابات</span>':'')+'</td>'
           +'<td class="tt-act">'+(qbCanEdit(r)?'<button class="btn-sm" onclick="qbEdit('+r.id+')" title="تعديل في شاشة الإدخال">✏️ تعديل</button> ':'')
           +(!can('taxRecv')?'':(st==='wait'?'<button class="btn-sm btn-alt" onclick="ttConfirmOpen('+r.id+')" title="تأكيد الوصول مع الرقم والأسعار — ثم الفاتورة التالية">✔ وصلت</button>':'<button class="btn-sm" onclick="ttMarkWait('+r.id+')" title="إرجاع إلى المنتظر">↺</button>'))
-          +(!can('taxRecv')?'':(r.acc?'<button class="btn-sm" onclick="ttMarkAcc('+r.id+')" title="إلغاء تأشير التسجيل بنظام الحسابات">↩ 📒</button>':'<button class="btn-sm btn-alt" style="border-color:#1d4f91;color:#1d4f91" onclick="ttMarkAcc('+r.id+')" title="تأشير أن الفاتورة سُجّلت في نظام الحسابات">📒 سُجّلت بالحسابات</button>'))
-          +((can('canEdit')||can('taxRecv'))?' <button class="btn-sm" onclick="ttConfirmOpen('+r.id+',1)" title="عرض الفاتورة وتعديل رقمها وأسعارها هنا دون مغادرة الشاشة">فتح</button>':'')+'</td></tr>'; });
+          +(!can('taxAcc')?'':(r.acc?'<button class="btn-sm" onclick="ttMarkAcc('+r.id+')" title="إلغاء تأشير التسجيل بنظام الحسابات">↩ 📒</button>':'<button class="btn-sm btn-alt" style="border-color:#1d4f91;color:#1d4f91" onclick="ttMarkAcc('+r.id+')" title="تأشير أن الفاتورة سُجّلت في نظام الحسابات">📒 سُجّلت بالحسابات</button>'))
+          +((can('canEdit')||can('taxRecv')||can('taxView')||can('taxPrice')||can('taxAcc'))?' <button class="btn-sm" onclick="ttConfirmOpen('+r.id+',1)" title="عرض الفاتورة ومراجعة أسعارها'+((can('taxPrice')||can('canEdit'))?' وتعديلها':'')+' هنا دون مغادرة الشاشة">'+((can('taxPrice')||can('canEdit'))?'فتح / تعديل':'مراجعة')+'</button>':'')+'</td></tr>'; });
     });
     h+='</tbody></table></div>';
   } else if(all.length) h+='<div class="tt-allok" style="background:#f3f6f9;color:#556">لا توجد فواتير مطابقة للفلتر</div>';
@@ -4652,7 +4657,7 @@ function ttWaitQueue(){ var L=(typeof ttVisibleList==='function'?ttVisibleList()
 function ttConfirmOpen(id,editOnly){
   if(!editOnly&&!guard('taxRecv','تأكيد وصول الفواتير الضريبية لمدير النظام أو الموظف المخوَّل فقط')) return;
   var r=byId(db.purchases,id); if(!r) return; if(!periodGuard(r.date)) return;
-  var Q=ttWaitQueue(), pos=Q.map(function(x){ return x.id; }).indexOf(id), canP=ME.role==='admin'||can('canEdit')||qbCanEdit(r);
+  var Q=ttWaitQueue(), pos=Q.map(function(x){ return x.id; }).indexOf(id), canP=ME.role==='admin'||can('canEdit')||can('taxPrice')||qbCanEdit(r);
   var isWait=ttSt(r)==='wait', mayGot=isWait&&can('taxRecv'); _ttc={id:id,edit:!!editOnly};
   var m=document.getElementById('dsModal'); if(!m){ m=document.createElement('div'); m.id='dsModal'; m.className='ds-modal'; m.onclick=function(e){ if(e.target===m) dsClose(); }; document.body.appendChild(m); }
   var vm=r.vatMode||'add', rows=(r.lines||[]).map(function(l,i){ var q=(l.boxes!=null?+l.boxes:+l.units)||0, ep=(l.ep!=null?+l.ep:+l.price)||0, lm=l.noTax?'none':(l.vm||'');
@@ -4681,7 +4686,7 @@ function ttcSave(goNext,keep){ if(!_ttc) return; var r=byId(db.purchases,_ttc.id
   var no=String(val('ttc_no')||'').trim(), msg=document.getElementById('ttc_msg');
   if(!no&&!keep){ if(msg){ msg.textContent='⚠ اكتب رقم الفاتورة الضريبية'; msg.style.color='#9a5b00'; } var e=document.getElementById('ttc_no'); if(e) e.focus(); return; }
   if(no&&docNoDup('p',no,r.id,r.supplierId)&&!confirm('الرقم «'+no+'» مسجّل لفاتورة أخرى لنفس المورد — المتابعة؟')) return;
-  var old=JSON.parse(JSON.stringify(r)), canP=ME.role==='admin'||can('canEdit')||qbCanEdit(r);
+  var old=JSON.parse(JSON.stringify(r)), canP=ME.role==='admin'||can('canEdit')||can('taxPrice')||qbCanEdit(r);
   if(canP){ var mode=val('ttc_vm')||r.vatMode||'add', rate=(r.vatRate!=null&&r.vatRate!=='')?+r.vatRate:vatRate();
     var nl=(r.lines||[]).map(function(l,i){ var pe=document.querySelector('.ttc-p[data-i="'+i+'"]'), ve=document.querySelector('.ttc-v[data-i="'+i+'"]');
       var ep=pe&&pe.value!==''?+pe.value:((l.ep!=null?+l.ep:+l.price)||0), q=(l.boxes!=null?+l.boxes:+l.units)||0, w=(l.boxW!=null?+l.boxW:+l.uw)||0;
@@ -4699,7 +4704,7 @@ function ttcSave(goNext,keep){ if(!_ttc) return; var r=byId(db.purchases,_ttc.id
   try{ renderTaxTrack(); }catch(e){}
   if(goNext&&nx) ttConfirmOpen(nx); else { dsClose(); if(goNext) toast('✅ تم — لا توجد فواتير أخرى بانتظار التأكيد'); } }
 /* تأشير تسجيل الفاتورة بنظام الحسابات (دفترة) — علامة تتبّع فقط، لا تغيّر أي مبلغ أو رصيد */
-function ttMarkAcc(id){ if(!guard('taxRecv','لمدير النظام أو الموظف المخوَّل فقط')) return; var r=byId(db.purchases,id); if(!r) return; if(!periodGuard(r.date)) return;
+function ttMarkAcc(id){ if(!guard('taxAcc','تأكيد التسجيل بنظام الحسابات لمدير النظام أو الموظف المخوَّل فقط')) return; var r=byId(db.purchases,id); if(!r) return; if(!periodGuard(r.date)) return;
   var old=JSON.parse(JSON.stringify(r)), on=!r.acc;
   if(on) r.acc={at:nowTs(),by:ME?ME.name:''}; else delete r.acc; stampEdit(r,old);
   log('edit','المشتريات',(on?'تسجيل بنظام الحسابات':'إلغاء تأشير نظام الحسابات')+' — '+(r.no||'#'+r.id)+' · '+supName(r.supplierId)+' ('+r.date+')');
@@ -5714,7 +5719,7 @@ setInterval(function(){ try{ document.querySelectorAll('input.ss-in').forEach(fu
 /* ===== تبويبات شاشة المشتريات (البرادات · مشتريات اليوم · الفواتير الضريبية) — بدل التمرير الطويل ===== */
 function supplyOn(){ try{ return ttOn()||ldOn(); }catch(e){ return false; } }
 function supplyVisible(){ if(!ME||!supplyOn()) return false; if(ME.role==='admin') return true;
-  return can('quickBuy')||can('loadsEntry')||can('loadsRecv')||can('taxRecv')||(can('purchases')&&can('canAdd')); }
+  return can('quickBuy')||can('loadsEntry')||can('loadsRecv')||can('taxRecv')||can('taxView')||can('taxPrice')||can('taxAcc')||(can('purchases')&&can('canAdd')); }
 function supplyEnable(){ if(!ME||ME.role!=='admin') return; dcur().taxTrack=1; log('data','المشتريات','تفعيل شاشة التوريد اليومي في قسم '+deptName(db.activeDept)); commit('تم تفعيل «التوريد اليومي» لهذا القسم'); applyPerms(); showTab('supply'); renderSupply(); }
 /* شريط علوي: ملخص اليوم + تنقّل سريع */
 function renderSupplyHead(){
