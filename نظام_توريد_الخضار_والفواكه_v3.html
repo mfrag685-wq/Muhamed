@@ -132,6 +132,9 @@ nav.tabs{display:flex;gap:3px;flex-wrap:wrap;margin:16px 0 14px;background:var(-
   display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .panel-title .hint{font-size:12px;font-weight:400;color:var(--ink-3)}
 .sec-title{font-size:14px;font-weight:700;margin:24px 0 10px;padding-right:10px;border-right:3px solid var(--leaf)}
+.sec-title.acc-fold{cursor:pointer;user-select:none;display:flex;align-items:center;gap:7px}
+.sec-title.acc-fold:hover{color:var(--leaf-dark)}
+.sec-title.acc-fold .fold-ic{display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;font-size:11px;background:var(--leaf);color:#fff;border-radius:5px;flex-shrink:0}
 .sec-title.alt{border-color:var(--sky)}
 .sec-title.warn{border-color:var(--citrus)}
 
@@ -1589,6 +1592,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
       <select id="accClGroup" onchange="renderAccounts()" title="تصفية العملاء بالمجموعة" style="max-width:100%"></select>
       <button class="btn btn-sm" onclick="exportTable('accounts')">تصدير الأرصدة Excel</button>
     </span></div>
+  <div class="sec-title acc-fold no-print" data-fold="paymentFormBox" onclick="accFold('paymentFormBox')"><span class="fold-ic">▾</span> تسجيل سداد / تحصيل</div>
   <div class="doc-box no-print" id="paymentFormBox">
     <div class="grid">
       <div class="field"><label>التاريخ</label><input type="date" id="pay_date"></div>
@@ -1608,7 +1612,8 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
       <button class="btn" onclick="cancelPayment()">إلغاء</button>
       <span class="editing-note" id="pay_editing"></span></div>
   </div>
-  <div class="split">
+  <div class="sec-title acc-fold" data-fold="accBalBlock" onclick="accFold('accBalBlock')"><span class="fold-ic">▾</span> أرصدة الموردين والعملاء</div>
+  <div class="split" id="accBalBlock">
     <div id="accSupBlock"><div class="sec-title">أرصدة الموردين (مستحق عليك)</div>
       <div class="table-scroll"><table>
         <thead><tr><th class="name">المورد</th><th>المشتريات</th><th>المرتجعات</th><th>صافي المستحق</th>
@@ -1621,16 +1626,22 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
         <tbody id="tbClients"></tbody></table></div></div>
   </div>
   <div class="sec-title" id="ledgerTitle" style="display:none">كشف حساب تفصيلي</div>
+  <div class="no-print" id="ledgerTools" style="display:none;gap:8px;flex-wrap:wrap;margin:-4px 0 8px;align-items:center">
+    <button class="btn btn-sm" onclick="printLedger()">🖨 طباعة/صورة الكشف</button>
+    <button class="btn btn-sm" onclick="exportLedgerExcel()">⬇ تصدير Excel</button>
+    <button class="btn btn-sm" onclick="hideLedger()">✕ إغلاق الكشف</button>
+  </div>
   <div class="table-scroll" id="ledgerBox" style="display:none"><table>
     <thead><tr><th>التاريخ</th><th class="name">البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th class="no-print">إجراء</th></tr></thead>
     <tbody id="tbLedger"></tbody></table></div>
-  <div class="sec-title" id="accPayTitle">سجل السداد والتحصيل</div>
+  <div class="sec-title acc-fold" id="accPayTitle" data-fold="accPayBox" onclick="accFold('accPayBox')"><span class="fold-ic">▾</span> سجل السداد والتحصيل</div>
   <div class="table-scroll" id="accPayBox"><table>
     <thead><tr><th>التاريخ</th><th>النوع</th><th class="name">الجهة</th><th>المبلغ</th><th>الطريقة</th>
       <th class="name">ملاحظة</th><th class="name">أدخلها</th><th>إجراء</th></tr></thead>
     <tbody id="tbPayments"></tbody></table></div>
 
-  <div class="sec-title" id="accJrnTitle">قيود التسوية (تخفيض رصيد من رصيد آخر)</div>
+  <div class="sec-title acc-fold" id="accJrnTitle" data-fold="accJrnBlock" onclick="accFold('accJrnBlock')"><span class="fold-ic">▾</span> قيود التسوية (تخفيض رصيد من رصيد آخر)</div>
+  <div id="accJrnBlock">
   <div class="note no-print" id="accJrnNote" style="border-right-color:var(--citrus)">قيد يدوي لتخفيض/تحويل رصيد بين حسابين: <b>مقاصة</b> = تخفيض رصيدَي الطرفين معاً (مثل عميل هو نفسه مورد)، أو <b>تحويل رصيد</b> = نقل مبلغ من طرف لآخر. يظهر أثره في الأرصدة وكشوف الحساب فوراً.</div>
   <div class="doc-box no-print" id="jrnFormBox">
     <div class="grid">
@@ -1656,6 +1667,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
     <thead><tr><th>التاريخ</th><th>العملية</th><th class="name">الطرف الأول</th><th class="name">الطرف الثاني</th><th>المبلغ</th>
       <th class="name">البيان</th><th>إجراء</th></tr></thead>
     <tbody id="tbJournals"></tbody></table></div>
+  </div><!-- /accJrnBlock -->
 </section>
 
 <!-- ======================= الحسابات التشغيلية ======================= -->
@@ -2453,7 +2465,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-11-29-b';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-02-a';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -3887,7 +3899,12 @@ function groupOpts(kind,blank){
 function invoiceClients(){ var g=val('s_clientGroup'), q=(val('s_clientSearch')||'').trim();
   return db.clients.filter(function(c){ return (!g||c.groupId===+g)&&(!q||arMatch(c.name,q)); }); }
 function invoiceSuppliers(){ var g=val('p_supplierGroup'), q=(val('p_supplierSearch')||'').trim();
-  return db.suppliers.filter(function(s){ return (!g||s.groupId===+g)&&(!q||arMatch(s.name,q)); }); }
+  var arr=db.suppliers.filter(function(s){ return (!g||s.groupId===+g)&&(!q||arMatch(s.name,q)); });
+  /* أثناء تعديل فاتورة: اضمن بقاء المورد المختار ضمن الخيارات دائماً حتى لو صفّى بحثٌ قديم القائمة،
+     كي لا يفقد التحديد ويقفز لأول مورد عند أي إعادة بناء خلفية (مزامنة/تحديث) */
+  var cur=+val('p_supplier');
+  if(cur && draft && draft.p && draft.p.editId && !arr.some(function(s){ return s.id===cur; })){ var cs=byId(db.suppliers,cur); if(cs) arr=arr.concat([cs]); }
+  return arr; }
 /* بحث بالاسم في فلاتر سجلّي المشتريات (pf) والمبيعات (sf) */
 /* بحث العميل/المورد في السجل: مطابقة عربية مرنة (أ=ا، ة=ه، أي جزء من الاسم) من أطراف القسم الحالي فقط،
    والنتيجة تُصفّي السجل فعلاً: تطابق تام أو نتيجة واحدة ⇒ تُختار مباشرة، وإلا يُعرض كل من يطابق البحث */
@@ -6834,7 +6851,9 @@ function onPayType(silent){
   document.getElementById('pay_partyLbl').textContent=(t==='supplier')?'المورد':'العميل';
   var sl=document.getElementById('pay_searchLbl'); if(sl) sl.textContent=(t==='supplier')?'بحث عن المورد':'بحث عن العميل';
   fillDatalist('dl_pay', t==='supplier'?db.suppliers:db.clients);
-  fillSelect('pay_party',opts(payParties(),'id',function(o){return o.name;}),false);
+  /* يحافظ على الجهة المختارة عند إعادة البناء الخلفي (مزامنة/تحديث) فلا تقفز تلقائياً لأول جهة؛
+     وعند تبديل النوع (مورد↔عميل) لا يوجد المعرّف القديم في القائمة الجديدة فيظهر الأول طبيعياً */
+  fillSelect('pay_party',opts(payParties(),'id',function(o){return o.name;}));
 }
 function savePayment(){
   if(!guard('canAdd')) return;
@@ -9649,6 +9668,7 @@ function renderAccounts(){
   document.getElementById('tbPayments').innerHTML=hp||'<tr><td colspan="8" class="empty">لا توجد حركات سداد.</td></tr>';
   renderJournals();
   if(ledgerView.type) showLedger(ledgerView.type,ledgerView.id,true);
+  applyAccFold();   /* استعادة حالة الطي/العرض المحفوظة لهذا الجهاز */
 }
 /* حركات كشف الحساب لجهة (مورد/عميل) — مصدر واحد لكشف الشاشة وتقرير الطباعة */
 function partyStatementRows(type,id){
@@ -9699,7 +9719,50 @@ function showLedger(type,id,silent){
     +' — الرصيد '+num(bal)+' '+cur();
   document.getElementById('ledgerTitle').style.display='block';
   document.getElementById('ledgerBox').style.display='block';
+  var lt=document.getElementById('ledgerTools'); if(lt) lt.style.display='flex';
   if(!silent) document.getElementById('ledgerTitle').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function hideLedger(){ ledgerView={type:null,id:null};
+  ['ledgerTitle','ledgerBox','ledgerTools'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
+}
+/* ===== طي/عرض أقسام شاشة الحسابات (لتنظيم الشاشة) — الحالة تُحفَظ لكل جهاز ===== */
+function accFold(id){
+  var body=document.getElementById(id); if(!body) return;
+  var hidden=(body.style.display==='none');
+  body.style.display=hidden?'':'none';
+  var ic=document.querySelector('[data-fold="'+id+'"] .fold-ic'); if(ic) ic.textContent=hidden?'▾':'▸';
+  try{ var st=JSON.parse(localStorage.getItem('accFold')||'{}'); st[id]=hidden?0:1; localStorage.setItem('accFold',JSON.stringify(st)); }catch(e){}
+}
+function applyAccFold(){
+  var st={}; try{ st=JSON.parse(localStorage.getItem('accFold')||'{}'); }catch(e){}
+  ['paymentFormBox','accBalBlock','accPayBox','accJrnBlock'].forEach(function(id){
+    var body=document.getElementById(id); if(!body) return;
+    var folded=!!st[id], ic=document.querySelector('[data-fold="'+id+'"] .fold-ic');
+    body.style.display=folded?'none':''; if(ic) ic.textContent=folded?'▸':'▾';
+  });
+}
+/* صفوف كشف الحساب الحالي مع الرصيد التراكمي — مشترك بين الطباعة والتصدير */
+function ledgerExportRows(){
+  if(!ledgerView.type) return null;
+  var type=ledgerView.type, id=ledgerView.id, rows=partyStatementRows(type,id), bal=0, out=[];
+  rows.forEach(function(r){ bal+=(type==='supplier'?(r.cr-r.dr):(r.dr-r.cr));
+    out.push([r.d==='0000-00-00'?'—':r.d, r.t, r.dr?round2(r.dr):'', r.cr?round2(r.cr):'', round2(bal)]); });
+  return {rows:out, bal:bal, who:(type==='supplier'?supName(id):clientName(id)), type:type};
+}
+function exportLedgerExcel(){
+  var d=ledgerExportRows(); if(!d){ toast('افتح كشف حساب جهة أولاً'); return; }
+  downloadCSV('كشف_حساب_'+d.who, ['التاريخ','البيان','مدين','دائن','الرصيد'], d.rows, 'كشف حساب '+d.who);
+}
+function printLedger(){
+  var d=ledgerExportRows(); if(!d){ toast('افتح كشف حساب جهة أولاً'); return; }
+  var o={docNo:'STMT-'+String(today()).replace(/-/g,''),
+    meta:[[d.type==='supplier'?'المورد':'العميل', d.who]],
+    signs:['المحاسب','المراجع','المدير المالي'],
+    title:'كشف حساب '+(d.type==='supplier'?'مورد':'عميل')+' — '+d.who+deptTag(),
+    sub:'الرصيد الحالي: '+num(d.bal)+' '+cur()+(d.bal<-0.009?' (مستحق لك/دائن)':(d.bal>0.009?' (مستحق عليك/مدين)':'')),
+    sections:[{head:['التاريخ','البيان','مدين','دائن','الرصيد'],
+      rows:d.rows.map(function(r){ return [r[0],r[1], r[2]===''?'—':num(r[2]), r[3]===''?'—':num(r[3]), num(r[4])]; })}]};
+  openSheet(sheetCanvas(o),'كشف_حساب_'+d.who+'_'+today()+'.png',o.title,function(){ return repSheetHtml(o); });
 }
 
 function renderIncome(){
