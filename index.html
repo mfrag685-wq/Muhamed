@@ -135,6 +135,11 @@ nav.tabs{display:flex;gap:3px;flex-wrap:wrap;margin:16px 0 14px;background:var(-
 .sec-title.acc-fold{cursor:pointer;user-select:none;display:flex;align-items:center;gap:7px}
 .sec-title.acc-fold:hover{color:var(--leaf-dark)}
 .sec-title.acc-fold .fold-ic{display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;font-size:11px;background:var(--leaf);color:#fff;border-radius:5px;flex-shrink:0}
+.ledg-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ledg-seg .ledg-mode{border:none;border-radius:0;background:#fff;color:#334155;cursor:pointer;font-weight:700}
+.ledg-seg .ledg-mode.active{background:var(--leaf);color:#fff}
+tr.ledg-line td{background:rgba(0,0,0,.015);border-top:none}
+@media print{tr.ledg-line td{background:none}}
 .sec-title.alt{border-color:var(--sky)}
 .sec-title.warn{border-color:var(--citrus)}
 
@@ -1627,6 +1632,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
   </div>
   <div class="sec-title" id="ledgerTitle" style="display:none">كشف حساب تفصيلي</div>
   <div class="no-print" id="ledgerTools" style="display:none;gap:8px;flex-wrap:wrap;margin:-4px 0 8px;align-items:center">
+    <span class="ledg-seg"><button class="btn-sm ledg-mode active" id="ledgModeSum" onclick="setLedgerDetail(0)">إجمالي</button><button class="btn-sm ledg-mode" id="ledgModeDet" onclick="setLedgerDetail(1)">تفصيلي (بنود كل فاتورة)</button></span>
     <button class="btn btn-sm" onclick="printLedger()">🖨 طباعة/صورة الكشف</button>
     <button class="btn btn-sm" onclick="exportLedgerExcel()">⬇ تصدير Excel</button>
     <button class="btn btn-sm" onclick="hideLedger()">✕ إغلاق الكشف</button>
@@ -2465,7 +2471,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-02-a';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-02-b';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -9677,7 +9683,7 @@ function partyStatementRows(type,id){
     var s0=byId(db.suppliers,id);
     if(s0&&s0.opening) rows.push({d:s0.openingDate||'0000-00-00',t:'رصيد افتتاحي',cr:s0.opening>0?s0.opening:0,dr:s0.opening<0?-s0.opening:0,e:'editSupplier('+id+')'});
     db.purchases.filter(function(p){return p.supplierId===id;}).forEach(function(p){
-      rows.push({d:p.date,t:'فاتورة شراء '+(p.no||'#'+p.id)+(docVat(p)?' (شامل ضريبة '+num(docVat(p))+')':''),cr:docGrand(p),dr:0,e:'editDoc(\'p\','+p.id+')'});
+      rows.push({d:p.date,t:'فاتورة شراء '+(p.no||'#'+p.id)+(docVat(p)?' (شامل ضريبة '+num(docVat(p))+')':''),cr:docGrand(p),dr:0,e:'editDoc(\'p\','+p.id+')',src:{k:'p',id:p.id}});
       if(p.paid>0) rows.push({d:p.date,t:'مدفوع مع الفاتورة',cr:0,dr:p.paid,e:'editDoc(\'p\','+p.id+')'}); });
     db.preturns.filter(function(r){return r.supplierId===id;}).forEach(function(r){
       rows.push({d:r.date,t:'مرتجع شراء '+itemName(r.itemId),cr:0,dr:docGrand(r),e:'editReturn(\'p\','+r.id+')'}); });
@@ -9691,7 +9697,7 @@ function partyStatementRows(type,id){
     var c0=byId(db.clients,id);
     if(c0&&c0.opening) rows.push({d:c0.openingDate||'0000-00-00',t:'رصيد افتتاحي',dr:c0.opening>0?c0.opening:0,cr:c0.opening<0?-c0.opening:0,e:'editClient('+id+')'});
     db.sales.filter(function(s){return s.clientId===id;}).forEach(function(s){
-      rows.push({d:s.date,t:'فاتورة بيع '+(s.no||'#'+s.id)+(docVat(s)?' (شامل ضريبة '+num(docVat(s))+')':''),dr:docGrand(s),cr:0,e:'editDoc(\'s\','+s.id+')'});
+      rows.push({d:s.date,t:'فاتورة بيع '+(s.no||'#'+s.id)+(docVat(s)?' (شامل ضريبة '+num(docVat(s))+')':''),dr:docGrand(s),cr:0,e:'editDoc(\'s\','+s.id+')',src:{k:'s',id:s.id}});
       if(s.recv>0) rows.push({d:s.date,t:'محصّل مع الفاتورة',dr:0,cr:s.recv,e:'editDoc(\'s\','+s.id+')'}); });
     db.sreturns.filter(function(r){return r.clientId===id;}).forEach(function(r){
       rows.push({d:r.date,t:'مرتجع بيع '+itemName(r.itemId),dr:0,cr:docGrand(r),e:'editReturn(\'s\','+r.id+')'}); });
@@ -9705,6 +9711,19 @@ function partyStatementRows(type,id){
   rows.sort(function(a,b){return a.d<b.d?-1:1;});
   return rows;
 }
+var ledgerDetail=false;   /* عرض كشف الحساب: إجمالي (false) أو تفصيلي ببنود كل فاتورة (true) */
+function setLedgerDetail(v){ ledgerDetail=!!v;
+  var s=document.getElementById('ledgModeSum'), d=document.getElementById('ledgModeDet');
+  if(s) s.classList.toggle('active',!ledgerDetail); if(d) d.classList.toggle('active',ledgerDetail);
+  if(ledgerView.type) showLedger(ledgerView.type,ledgerView.id,true);
+}
+/* بنود فاتورة (بيع/شراء) لكشف الحساب التفصيلي: الصنف · الكمية · السعر · القيمة */
+function ledgerLineDescs(src){
+  if(!src) return [];
+  var doc=byId(src.k==='s'?db.sales:db.purchases, src.id); if(!doc) return [];
+  return (doc.lines||[]).map(function(l){ var it=byId(db.items,l.itemId), u=(it&&it.byKg)?'كجم':((it&&it.unit)||'وحدة');
+    return '• '+itemName(l.itemId)+' — '+qty(l.units)+' '+u+' × '+num(l.price)+' = '+num((+l.total||0)); });
+}
 function showLedger(type,id,silent){
   ledgerView={type:type,id:id};
   var rows=partyStatementRows(type,id);
@@ -9712,7 +9731,10 @@ function showLedger(type,id,silent){
   rows.forEach(function(r){ bal+=(type==='supplier'?(r.cr-r.dr):(r.dr-r.cr));
     h+='<tr><td>'+esc(r.d==='0000-00-00'?'—':r.d)+'</td><td class="name">'+esc(r.t)+'</td><td>'+(r.dr?money(r.dr):'—')+'</td>'
       +'<td>'+(r.cr?money(r.cr):'—')+'</td><td class="'+balCls(bal)+'">'+money(bal)+'</td>'
-      +'<td class="no-print">'+((canEd&&r.e)?'<button class="btn-sm" onclick="'+r.e+'">تعديل</button>':'')+'</td></tr>'; });
+      +'<td class="no-print">'+((canEd&&r.e)?'<button class="btn-sm" onclick="'+r.e+'">تعديل</button>':'')+'</td></tr>';
+    if(ledgerDetail&&r.src){ ledgerLineDescs(r.src).forEach(function(ln){
+      h+='<tr class="ledg-line"><td></td><td class="name" colspan="4" style="color:#64748b;font-size:12px;padding-right:22px">'+esc(ln)+'</td><td class="no-print"></td></tr>'; }); }
+  });
   document.getElementById('tbLedger').innerHTML=h||'<tr><td colspan="6" class="empty">لا توجد حركات.</td></tr>';
   document.getElementById('ledgerTitle').textContent='كشف حساب: '+(type==='supplier'?supName(id):clientName(id))
 
@@ -9744,24 +9766,29 @@ function applyAccFold(){
 /* صفوف كشف الحساب الحالي مع الرصيد التراكمي — مشترك بين الطباعة والتصدير */
 function ledgerExportRows(){
   if(!ledgerView.type) return null;
-  var type=ledgerView.type, id=ledgerView.id, rows=partyStatementRows(type,id), bal=0, out=[];
+  var type=ledgerView.type, id=ledgerView.id, rows=partyStatementRows(type,id), bal=0, out=[], cls=[];
   rows.forEach(function(r){ bal+=(type==='supplier'?(r.cr-r.dr):(r.dr-r.cr));
-    out.push([r.d==='0000-00-00'?'—':r.d, r.t, r.dr?round2(r.dr):'', r.cr?round2(r.cr):'', round2(bal)]); });
-  return {rows:out, bal:bal, who:(type==='supplier'?supName(id):clientName(id)), type:type};
+    out.push([r.d==='0000-00-00'?'—':r.d, r.t, r.dr?round2(r.dr):'', r.cr?round2(r.cr):'', round2(bal)]); cls.push('');
+    if(ledgerDetail&&r.src){ ledgerLineDescs(r.src).forEach(function(ln){ out.push(['', ln, '', '', '']); cls.push('sub-row'); }); }
+  });
+  return {rows:out, cls:cls, bal:bal, who:(type==='supplier'?supName(id):clientName(id)), type:type, detail:ledgerDetail};
 }
 function exportLedgerExcel(){
   var d=ledgerExportRows(); if(!d){ toast('افتح كشف حساب جهة أولاً'); return; }
-  downloadCSV('كشف_حساب_'+d.who, ['التاريخ','البيان','مدين','دائن','الرصيد'], d.rows, 'كشف حساب '+d.who);
+  var ttl='كشف حساب '+d.who+(d.detail?' (تفصيلي)':'');
+  downloadCSV('كشف_حساب_'+d.who, ['التاريخ','البيان','مدين','دائن','الرصيد'], d.rows, ttl);
 }
 function printLedger(){
   var d=ledgerExportRows(); if(!d){ toast('افتح كشف حساب جهة أولاً'); return; }
   var o={docNo:'STMT-'+String(today()).replace(/-/g,''),
-    meta:[[d.type==='supplier'?'المورد':'العميل', d.who]],
+    meta:[[d.type==='supplier'?'المورد':'العميل', d.who],['نوع الكشف', d.detail?'تفصيلي (ببنود الفواتير)':'إجمالي']],
     signs:['المحاسب','المراجع','المدير المالي'],
-    title:'كشف حساب '+(d.type==='supplier'?'مورد':'عميل')+' — '+d.who+deptTag(),
+    title:'كشف حساب '+(d.type==='supplier'?'مورد':'عميل')+' — '+d.who+(d.detail?' (تفصيلي)':'')+deptTag(),
     sub:'الرصيد الحالي: '+num(d.bal)+' '+cur()+(d.bal<-0.009?' (مستحق لك/دائن)':(d.bal>0.009?' (مستحق عليك/مدين)':'')),
     sections:[{head:['التاريخ','البيان','مدين','دائن','الرصيد'],
-      rows:d.rows.map(function(r){ return [r[0],r[1], r[2]===''?'—':num(r[2]), r[3]===''?'—':num(r[3]), num(r[4])]; })}]};
+      rows:d.rows.map(function(r,i){ var sub=(d.cls[i]==='sub-row');
+        return [r[0], r[1], sub?'':(r[2]===''?'—':num(r[2])), sub?'':(r[3]===''?'—':num(r[3])), sub?'':num(r[4])]; }),
+      cls:d.cls}]};
   openSheet(sheetCanvas(o),'كشف_حساب_'+d.who+'_'+today()+'.png',o.title,function(){ return repSheetHtml(o); });
 }
 
