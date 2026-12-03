@@ -2471,7 +2471,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-03-b';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-03-c';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -4422,7 +4422,7 @@ function cancelDoc(k){
     setVal(k==='p'?'p_paid':'s_recv',0);
     setVatMode(k,'add'); setVal(k+'_vatrate',vatRate());   /* الافتراضي: تُضاف الضريبة فوق السعر (الأكثر استخداماً) */
     setVal(k==='p'?'p_supplierSearch':'s_clientSearch',''); filterInvoiceParty(k);   /* إعادة قائمة الجهات كاملة */
-    var df0=k==='p'?'p_date':'s_date'; if(periodLocked(val(df0))&&!_periodUnlocked) setVal(df0,today());   /* لا تبدأ فاتورة جديدة بتاريخ مقفل */
+    var df0=k==='p'?'p_date':'s_date'; if(periodLocked(val(df0))&&!periodEditable()) setVal(df0,today());   /* لا تبدأ فاتورة جديدة بتاريخ مقفل */
     document.getElementById(k==='p'?'p_editing':'s_editing').textContent='';
   } else {
     editId[k]=null;
@@ -4457,7 +4457,7 @@ function clearDocForNext(k){
   ['_item','_units','_price','_total','_tw'].forEach(function(sfx){ if(document.getElementById(p+sfx)) setVal(p+sfx,''); });
   var n=document.getElementById(k==='p'?'p_editing':'s_editing'); if(n) n.textContent='';
   /* إن كان التاريخ المُبقى واقعاً في فترة مقفلة (ولم يفتحها المدير) ⇒ انقله لليوم حتى لا تُحجب الفاتورة التالية بتاريخ قديم */
-  var df=k==='p'?'p_date':'s_date'; if(periodLocked(val(df))&&!_periodUnlocked) setVal(df,today());
+  var df=k==='p'?'p_date':'s_date'; if(periodLocked(val(df))&&!periodEditable()) setVal(df,today());
   /* يبقى ثابتاً: المورد/العميل، المستودع، التاريخ، طريقة/نسبة الضريبة، الملاحظة */
 }
 /* تكرار آخر فاتورة: يملأ النموذج بنفس الجهة وأصنافها (كفاتورة جديدة) لتعديل الكميات/الأسعار بسرعة */
@@ -6247,7 +6247,7 @@ function docEditPaint(k,t){
   }
   t=t||docTotals(k); var o=d.orig||{}, diff=round2(t.grand-(o.grand||0)), dirty=docDirty(k);
   var gi=function(id){ return document.getElementById(id); }, idle=function(el){ return el&&document.activeElement!==el; };
-  var dv=val(k+'_date')||o.date||'', dLock=dv&&periodLocked(dv)&&!_periodUnlocked;
+  var dv=val(k+'_date')||o.date||'', dLock=dv&&periodLocked(dv)&&!periodEditable();
   var bi=gi(k+'_noBanner'), bd=gi(k+'_dateBanner'), bp=gi(k+'_partyBanner');
   if(idle(bi)&&bi.value!==val(k+'_no')) bi.value=val(k+'_no');
   if(idle(bd)&&bd.value!==dv) bd.value=dv;
@@ -11018,10 +11018,12 @@ function renderNotesAdmin(){
 var _periodUnlocked=false;
 function periodLockUntil(){ var p=deptLock(); return (p&&p.until)||''; }
 function periodLocked(date){ var u=periodLockUntil(); return !!(u&&date&&String(date)<=String(u)); }
-/* بوابة الفترة: تسمح إن لم تكن مقفلة، أو بعد إدخال كلمة مرور القفل الصحيحة (لهذه الجلسة) */
+/* الفترة قابلة للتعديل إمّا بفتحها للجميع (pl.open مُزامَن عبر Firebase فيسري على كل مستخدم ومن أي جهاز) أو بفتح جلسة المدير محلياً */
+function periodEditable(){ var pl=deptLock(); return _periodUnlocked||!!(pl&&pl.open); }
+/* بوابة الفترة: تسمح إن لم تكن مقفلة، أو إذا فُتحت للتعديل (للجميع أو لهذه الجلسة)، أو بعد إدخال كلمة مرور القفل الصحيحة */
 function periodGuard(date,msg){
   if(!periodLocked(date)) return true;
-  if(_periodUnlocked) return true;
+  if(periodEditable()) return true;
   var pl=deptLock();
   if(!pl||!pl.pass) return true;   /* لا كلمة مرور ⇒ لا منع فعلي */
   if(!isAdmin()){ toast('🔒 تاريخ العملية ('+date+') داخل فترة مالية مقفلة حتى '+pl.until+' — تحقّق من تاريخ الفاتورة، أو اطلب من المدير فتح الفترة.'); return false; }
@@ -11034,13 +11036,18 @@ function periodGuard(date,msg){
 function reopenPeriod(){
   if(!isAdmin()){ alert('فتح الفترة لمدير النظام فقط.'); return; }
   var pl=deptLock(); if(!pl||!pl.until){ toast('لا توجد فترة مقفلة'); return; }
-  if(_periodUnlocked){ toast('الفترة مفتوحة للتعديل بالفعل'); return; }
-  if(pl.pass){ var p=prompt('أدخل كلمة مرور القفل لفتح الفترة للتعديل:'); if(p==null) return; if(hash(p)!==pl.pass){ toast('كلمة المرور غير صحيحة'); return; } }
-  _periodUnlocked=true; renderPeriodLock();
-  toast('فُتحت الفترة للتعديل — أعِد إغلاقها بعد الانتهاء (أو حدّث الصفحة)');
+  if(pl.open){ toast('الفترة مفتوحة للتعديل للجميع بالفعل'); return; }
+  if(pl.pass){ var p=prompt('أدخل كلمة مرور القفل لفتح الفترة للتعديل (لجميع المستخدمين ومن أي جهاز):'); if(p==null) return; if(hash(p)!==pl.pass){ toast('كلمة المرور غير صحيحة'); return; } }
+  pl.open=true; _periodUnlocked=true;
+  log('data','الإعدادات','فتح الفترة للتعديل (للجميع) — قسم '+deptName(db.activeDept));
+  commit('فُتحت الفترة للتعديل لجميع المستخدمين ومن أي جهاز — أعِد إغلاقها بعد الانتهاء'); renderPeriodLock();
 }
-/* إعادة إغلاق الفترة فوراً بعد انتهاء التعديل */
-function reclosePeriod(){ _periodUnlocked=false; renderPeriodLock(); toast('أُعيد إغلاق الفترة المالية'); }
+/* إعادة إغلاق الفترة فوراً بعد انتهاء التعديل — تُزامَن فتُغلق للجميع */
+function reclosePeriod(){
+  if(!isAdmin()){ alert('إعادة الإغلاق لمدير النظام فقط.'); return; }
+  var pl=deptLock(); var wasOpen=!!(pl&&pl.open); if(pl) pl.open=false; _periodUnlocked=false;
+  if(wasOpen){ log('data','الإعدادات','إعادة إغلاق الفترة — قسم '+deptName(db.activeDept)); commit('أُعيد إغلاق الفترة المالية لجميع المستخدمين'); }
+  renderPeriodLock(); toast('أُعيد إغلاق الفترة المالية'); }
 /* الأرصدة المرحّلة كما في تاريخ الإغلاق = الأرصدة الافتتاحية للفترة الجديدة (محاسبياً) */
 function showCarriedBalances(){
   var box=document.getElementById('pl_carried'); if(!box) return;
@@ -11060,7 +11067,7 @@ function renderPeriodLock(){
   var pl=deptLock();
   var box=document.getElementById('periodLockBox'); if(box) box.classList.toggle('hidden',!isAdmin());
   if(!s) return;
-  if(periodLockUntil()) s.innerHTML='🔒 مقفل حتى <b>'+esc(periodLockUntil())+'</b>'+(pl&&pl.pass?' — محميّ بكلمة مرور':' — <span class="neg">بلا كلمة مرور (غير مفعّل)</span>')+(_periodUnlocked?' · <span class="pos">مفتوح لهذه الجلسة</span>':'');
+  if(periodLockUntil()) s.innerHTML='🔒 مقفل حتى <b>'+esc(periodLockUntil())+'</b>'+(pl&&pl.pass?' — محميّ بكلمة مرور':' — <span class="neg">بلا كلمة مرور (غير مفعّل)</span>')+((pl&&pl.open)?' · <span class="pos">🔓 مفتوح للتعديل لجميع المستخدمين ومن أي جهاز</span>':(_periodUnlocked?' · <span class="pos">مفتوح لهذه الجلسة</span>':''));
   else s.innerHTML='لا يوجد قفل مفعّل.';
 }
 function savePeriodLock(){
@@ -11070,7 +11077,7 @@ function savePeriodLock(){
   if(pass) pl.pass=hash(pass);
   if(until&&!pl.pass){ toast('حدّد كلمة مرور للقفل أولاً'); return; }
   pl.until=until||'';
-  _periodUnlocked=false; setVal('pl_pass','');
+  pl.open=false; _periodUnlocked=false; setVal('pl_pass','');   /* قفل جديد يبدأ مُغلقاً للجميع */
   log('data','الإعدادات','قفل فترة قسم '+deptName(db.activeDept)+' حتى '+(until||'—'));
   commit('تم حفظ قفل الفترة'); renderSettingsForm(); try{ renderEntryAlerts(); }catch(e){}
 }
@@ -11079,7 +11086,7 @@ function clearPeriodLock(){
   var pl=deptLock();
   if(!pl||!pl.until){ toast('لا يوجد قفل مفعّل'); return; }
   if(pl.pass){ var p=prompt('أدخل كلمة مرور القفل لإلغائه:'); if(p==null) return; if(hash(p)!==pl.pass){ toast('كلمة المرور غير صحيحة'); return; } }
-  pl.until=''; _periodUnlocked=true;
+  pl.until=''; pl.open=false; _periodUnlocked=true;
   log('data','الإعدادات','إلغاء قفل الفترات');
   commit('تم إلغاء قفل الفترة'); renderSettingsForm();
 }
