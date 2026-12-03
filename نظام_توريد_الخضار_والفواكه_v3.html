@@ -2471,7 +2471,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-02-b';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-02-c';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -11412,10 +11412,14 @@ function inventoryAudit(){
     zc.push([esc(sd.no||('#'+sd.id))+' · '+esc(sd.date),esc(itemName(l.itemId))+' '+qty(l.units),'إيراد '+money(+l.total||0)+' · تكلفة 0']); }); });
   add('salezero','err','مبيعات بتكلفة صفر','بيع صنف مخزني دون تكلفة يجعل الربح = كامل الإيراد.','غالباً الصنف بلا أي سعر شراء — أدخل شراءه أو رصيده الافتتاحي بقيمته.',zc);
   /* 10) مشتريات بلا قيمة أو بسعر شاذ */
-  var pz=[], pa=[]; db.purchases.forEach(function(pd){ (pd.lines||[]).forEach(function(l){ var u=+l.units||0, c=+l.total||0;
-    if(u>0&&c<=0&&!isSvc(l.itemId)) pz.push([esc(pd.no||('#'+pd.id))+' · '+esc(pd.date),esc(itemName(l.itemId))+' '+qty(u),'قيمة '+money(c)]);
+  var pz=[], pa=[], bz=[]; db.purchases.forEach(function(pd){ (pd.lines||[]).forEach(function(l){ var u=+l.units||0, c=+l.total||0;
+    if(u>0&&c<=0&&!isSvc(l.itemId)){
+      if(l.bonus) bz.push([esc(pd.no||('#'+pd.id))+' · '+esc(pd.date),esc(itemName(l.itemId))+' '+qty(u),esc(l.note||'كمية مجانية (خصم كمية)')]);   /* مجانية مقصودة — ليست خطأ */
+      else pz.push([esc(pd.no||('#'+pd.id))+' · '+esc(pd.date),esc(itemName(l.itemId))+' '+qty(u),'قيمة '+money(c)]);
+    }
     var x=ps[l.itemId]; if(u>0&&c>0&&x&&x.n>=3){ var pu=c/u, avg=x.c/x.u; if(pu>avg*4||pu<avg/4) pa.push([esc(pd.no||('#'+pd.id))+' · '+esc(pd.date),esc(itemName(l.itemId))+' سعر الوحدة '+money(pu),'متوسط الصنف '+money(avg)]); } }); });
   add('purzero','err','أسطر شراء بلا قيمة','الكمية تدخل المخزون بلا تكلفة فتُباع بتكلفة صفر.','صحّح سعر السطر في فاتورة الشراء.',pz);
+  add('purbonus','ok','كميات مجانية (خصم كمية) من المورد — مقصودة','كمية مجانية تدخل المخزون بتكلفة صفر فتُخفّض متوسط تكلفة الصنف (خصم كمية متّفق عليه). سليمة محاسبياً ولا تُعدّ خطأً.','لا إجراء مطلوب.',bz);
   add('purodd','warn','أسعار شراء شاذة (أكثر من 4 أضعاف أو أقل من الربع)','غالباً إدخال السعر لكل كرتون بدل الكيلو أو العكس.','راجع وحدة السعر في فاتورة الشراء.',pa);
   /* 11) مراجع مفقودة ومستندات بتواريخ غير صالحة (تقني) */
   var bad=[];
