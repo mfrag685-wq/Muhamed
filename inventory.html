@@ -299,7 +299,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0d9488;box-sh
    ============================================================ */
 const KEY="inv_system_v2";
 /* رقم إصدار التطبيق — يُزاد مع كل تحديث؛ يُقارَن بالنسخة المنشورة لإظهار زر التحديث */
-const APP_VERSION="2026-11-25-03";
+const APP_VERSION="2026-12-05-01";
 let DB,ME;
 /* التحقق من توفّر نسخة أحدث بجلب الملف نفسه (بدون كاش) ومقارنة رقم الإصدار */
 function checkForUpdate(){
@@ -331,6 +331,14 @@ function doAppUpdate(){
   setTimeout(function(){location.replace(u);},150);
 }
 const $=s=>document.querySelector(s);
+/* بحث ذكي: يوحّد الهمزات والتاء المربوطة والألف المقصورة والتشكيل والأرقام العربية، ويطابق كل الكلمات */
+function smartNorm(s){return String(s==null?"":s)
+  .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .replace(/[ـً-ْٰ]/g,"")
+  .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+  .toLowerCase().trim();}
+function smartMatch(hay,q){hay=smartNorm(hay);return smartNorm(q).split(/\s+/).filter(Boolean).every(t=>hay.includes(t));}
 const money=n=>Number(n||0).toLocaleString("ar-EG",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toISOString().slice(0,10);
 const monthStart=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10);};
@@ -1203,7 +1211,7 @@ function pMove(){
         <button type="button" class="out" id="rfOut" onclick="setRecentFilter('outbound')">📤 منصرف</button>
       </div></div>
     <div class="formgrid" style="margin-bottom:10px">
-      <div class="cell c4"><label>بحث (موديل/فسح/فاتورة/مورد)</label><input id="rcSearch" placeholder="🔍 اكتب للبحث في كل الحركات..." oninput="renderRecent()"></div>
+      <div class="cell c4"><label>بحث ذكي (موديل/فسح/فاتورة/مورد/ملاحظة/عميل/جوال)</label><input id="rcSearch" placeholder="🔍 ابحث في كل شيء حتى الملاحظات..." oninput="renderRecent()"></div>
       <div class="cell c3"><label>من تاريخ</label><input id="rcFrom" type="date" onchange="renderRecent()"></div>
       <div class="cell c3"><label>إلى تاريخ</label><input id="rcTo" type="date" onchange="renderRecent()"></div>
       <div class="cell c2"><label>عدد الحركات</label><select id="rcLimit" onchange="renderRecent()">
@@ -1610,14 +1618,15 @@ function showFewerRecent(){if($("#rcLimit"))$("#rcLimit").value="5";renderRecent
 function renderRecent(){
   const tb=$("#recentMoves");if(!tb)return;
   const BAL=balAfterMap();
-  const q=($("#rcSearch")?.value||"").toLowerCase().trim();
+  const q=($("#rcSearch")?.value||"").trim();
   const from=$("#rcFrom")?.value||"",to=$("#rcTo")?.value||"";
   const lim=$("#rcLimit")?+$("#rcLimit").value:25;
   let list=cmoves();if(recentType)list=list.filter(m=>m.type===recentType);
   if(from)list=list.filter(m=>(m.date||"")>=from);
   if(to)list=list.filter(m=>(m.date||"")<=to);
   if(q)list=list.filter(m=>{const it=DB.items.find(i=>i.id===m.itemId)||{};const sup=DB.suppliers.find(x=>x.id===m.supplierId);
-    return ((m.model||itemModel(it))+" "+(it.name||"")+" "+(m.customs||"")+" "+(m.invoice||"")+" "+(sup?sup.name:"")+" "+(m.userName||"")).toLowerCase().includes(q);});
+    const hay=[(m.model||itemModel(it)),it.name,m.customs,m.invoice,(sup?sup.name:""),m.userName,m.note,m.address,m.date,typeAr(m.type),m.cancelled?"ملغي":""].join(" ");
+    return smartMatch(hay,q);});
   // ترتيب الأحدث أولاً بنفس مفتاح حساب الرصيد (التاريخ ثم وقت الإنشاء) — حتى تتطابق أرقام «الرصيد بعدها» مع ترتيب الصفوف
   list=list.slice().sort((a,b)=>mvCmpAsc(b,a));
   const total=list.length;const shown=lim>0?list.slice(0,lim):list;
@@ -2426,8 +2435,8 @@ function pCustomers(){
   renderCustomers();
 }
 function renderCustomers(){
-  const tb=$("#cTbl");if(!tb)return;const q=($("#cSearch")?.value||"").toLowerCase().trim();
-  let list=ccusts();if(q)list=list.filter(c=>((c.name||"")+" "+(c.phone||"")+" "+(c.note||"")).toLowerCase().includes(q));
+  const tb=$("#cTbl");if(!tb)return;const q=($("#cSearch")?.value||"").trim();
+  let list=ccusts();if(q)list=list.filter(c=>smartMatch((c.name||"")+" "+(c.phone||"")+" "+(c.note||""),q));
   tb.innerHTML=list.map(c=>`<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone||"")}</td><td style="color:var(--muted)">${esc(c.note||"")}</td><td>${custMoveCount(c.name)}</td>
     <td class="no-print" style="white-space:nowrap">${can("canEdit")?`<button class="btn blue sm" onclick="editCustomer(${c.id})">تعديل</button>`:""}${can("canDelete")?`<button class="btn red sm" onclick="delCustomer(${c.id})">حذف</button>`:""}</td></tr>`).join("")
     ||`<tr><td colspan="5" class="empty">لا عملاء بعد — أضِف أول عميل.</td></tr>`;
