@@ -299,7 +299,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0d9488;box-sh
    ============================================================ */
 const KEY="inv_system_v2";
 /* رقم إصدار التطبيق — يُزاد مع كل تحديث؛ يُقارَن بالنسخة المنشورة لإظهار زر التحديث */
-const APP_VERSION="2026-12-06-01";
+const APP_VERSION="2026-12-06-02";
 let DB,ME;
 /* التحقق من توفّر نسخة أحدث بجلب الملف نفسه (بدون كاش) ومقارنة رقم الإصدار */
 function checkForUpdate(){
@@ -2049,7 +2049,8 @@ function lookupCustoms(){
   showPrint(`${brandHead()}<h2>📦 نتائج البحث عن رقم الفسح ${esc(q)}</h2>
     ${cancelledRow?`<div style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:10px;padding:12px 16px;font-weight:800;font-size:16px;margin-bottom:10px">⛔ رقم الفسح ${esc(q)} مُسجّل كـ«ملغي» بتاريخ ${esc((cancelledRow.date||"").slice(0,10))} — بدون أصناف أو تفاصيل.</div>`:""}
     <div style="margin-bottom:10px;color:var(--muted)">عدد حركات الوارد: <b>${lines.filter(m=>!m.cancelled).length}</b> · إجمالي الكمية: <b>${totalQty}</b> · إجمالي التكلفة: <b>${money(totalVal)} ﷼</b></div>
-    <table><tr><th>التاريخ</th><th>الموديل / الصنف</th><th>المورد</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th><th>المتبقي من الدفعة</th><th>الموظف</th><th class="no-print"></th></tr>${rows}</table>`);
+    <table><tr><th>التاريخ</th><th>الموديل / الصنف</th><th>المورد</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th><th>المتبقي من الدفعة</th><th>الموظف</th><th class="no-print"></th></tr>${rows}</table>`,
+    `<button class="btn blue" onclick="printCustoms('${String(q).replace(/'/g,"\\'")}')">🖨️ طباعة الفسح مجمّعاً</button>`);
 }
 function lookupInvoice(){
   const no=prompt("أدخل رقم فاتورة البيع للبحث عن جميع تفاصيلها:");if(no===null)return;
@@ -2240,9 +2241,27 @@ function showPrint(inner,extraActions){
   document.body.appendChild(m);
 }
 function brandHead(){const c=curCompany();return `<div class="co">${c.logo?`<img src="${c.logo}">`:`<span style="font-size:26px">${esc(c.icon||"🏢")}</span>`}<h3 style="margin:0">${esc(c.name||"شركتي")}</h3></div>`;}
+/* طباعة الفسح مجمّعاً: كل الأصناف التي تحمل نفس رقم الفسح في ورقة واحدة */
+function printCustoms(no){
+  no=String(no||"").trim();if(!no){toast("لا يوجد رقم فسح");return;}
+  const lines=cmoves().filter(m=>m.type==="inbound"&&String(m.customs||"").trim()===no);
+  if(!lines.length){toast("لا يوجد فسح بهذا الرقم");return;}
+  const cancelled=lines.find(m=>m.cancelled),real=lines.filter(m=>!m.cancelled);
+  const totQty=real.reduce((s,m)=>s+m.qty,0),totVal=real.reduce((s,m)=>s+m.qty*(m.price||0),0);
+  const f=real[0]||lines[0];const sup=DB.suppliers.find(s=>s.id===f.supplierId);
+  const rows=real.map(m=>{const it=DB.items.find(x=>x.id===m.itemId)||{};
+    return `<tr><td style="text-align:right">${esc(m.model||itemModel(it))}</td><td>${m.qty}</td><td>${money(m.price||0)}</td><td>${money(m.qty*(m.price||0))}</td></tr>`;}).join("");
+  showPrint(`${brandHead()}<h2>📦 فسح وارد رقم ${esc(no)}</h2>
+    ${cancelled?`<div style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:10px;padding:10px;font-weight:800;margin-bottom:8px">⛔ هذا الفسح مُسجّل كملغي.</div>`:""}
+    <div style="margin-bottom:8px">التاريخ: <b>${esc((f.date||"").slice(0,10))}</b> · المورد: <b>${esc(sup?sup.name:"—")}</b> · عدد الأصناف: <b>${real.length}</b></div>
+    ${real.length?`<table><tr><th>الموديل / الصنف</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th></tr>${rows}
+      <tr style="background:#f1f5f9;font-weight:800"><td>الإجمالي</td><td>${totQty}</td><td></td><td>${money(totVal)} ﷼</td></tr></table>`:""}
+    ${f.note?`<div style="margin-top:8px">ملاحظات: ${esc(f.note)}</div>`:""}`);
+}
 function printReceipt(id){
   const m=DB.movements.find(x=>x.id===id);if(!m)return;
   if(m.invGid&&m.type==="outbound"){printInvoice(m.invGid);return;}
+  if(m.type==="inbound"&&String(m.customs||"").trim()){printCustoms(m.customs);return;}   // طباعة الفسح مجمّعاً
   const it=DB.items.find(i=>i.id===m.itemId)||{};const sup=DB.suppliers.find(x=>x.id===m.supplierId);
   const bal=balAfterMap()[m.id];
   const priceLbl=m.type==="inbound"?"سعر التكلفة":"السعر";
