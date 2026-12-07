@@ -299,7 +299,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0d9488;box-sh
    ============================================================ */
 const KEY="inv_system_v2";
 /* رقم إصدار التطبيق — يُزاد مع كل تحديث؛ يُقارَن بالنسخة المنشورة لإظهار زر التحديث */
-const APP_VERSION="2026-12-06-02";
+const APP_VERSION="2026-12-07-01";
 let DB,ME;
 /* التحقق من توفّر نسخة أحدث بجلب الملف نفسه (بدون كاش) ومقارنة رقم الإصدار */
 function checkForUpdate(){
@@ -1889,6 +1889,8 @@ function editMovement(id){
     <div id="em_msg" style="color:var(--red);font-size:13px;margin-bottom:8px"></div>
     <div style="display:flex;gap:8px"><button class="btn green" onclick="saveMovement(${id})">حفظ</button>
       <button class="btn gray" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;
+  const pm=$("#printModal");if(pm)pm.remove();   // أغلق نافذة عرض/بحث الفسح حتى لا تُفتح شاشة التعديل خلفها
+  el.style.zIndex="140";
   document.body.appendChild(el);
 }
 /* ===== سجل التعديلات المرئي: ما الذي تغيّر في الحركة (قبل ← بعد) ===== */
