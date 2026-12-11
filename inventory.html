@@ -299,7 +299,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0d9488;box-sh
    ============================================================ */
 const KEY="inv_system_v2";
 /* رقم إصدار التطبيق — يُزاد مع كل تحديث؛ يُقارَن بالنسخة المنشورة لإظهار زر التحديث */
-const APP_VERSION="2026-11-25-03";
+const APP_VERSION="2026-12-07-01";
 let DB,ME;
 /* التحقق من توفّر نسخة أحدث بجلب الملف نفسه (بدون كاش) ومقارنة رقم الإصدار */
 function checkForUpdate(){
@@ -331,6 +331,14 @@ function doAppUpdate(){
   setTimeout(function(){location.replace(u);},150);
 }
 const $=s=>document.querySelector(s);
+/* بحث ذكي: يوحّد الهمزات والتاء المربوطة والألف المقصورة والتشكيل والأرقام العربية، ويطابق كل الكلمات */
+function smartNorm(s){return String(s==null?"":s)
+  .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .replace(/[ـً-ْٰ]/g,"")
+  .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+  .toLowerCase().trim();}
+function smartMatch(hay,q){hay=smartNorm(hay);return smartNorm(q).split(/\s+/).filter(Boolean).every(t=>hay.includes(t));}
 const money=n=>Number(n||0).toLocaleString("ar-EG",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toISOString().slice(0,10);
 const monthStart=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10);};
@@ -1166,13 +1174,13 @@ function pMove(){
       </div>
       <input id="qQty" type="number" inputmode="numeric" placeholder="الكمية" oninput="recoCheck()" onkeydown="if(event.key==='Enter'){event.preventDefault();const e=$('#qPrice');if(e){e.focus();e.select&&e.select();}}">
       <input id="qPrice" type="number" inputmode="decimal" step="0.01" placeholder="السعر *" oninput="recoCheck()" onkeydown="if(event.key==='Enter'){event.preventDefault();qPriceEnter();}">
-      <button type="button" class="qbtn docOut" onclick="qAdd()" title="أضِف الصنف للفاتورة">＋</button>
+      <button type="button" class="qbtn" id="qAddBtn" onclick="qAdd()" title="أضِف الصنف للقائمة">＋</button>
     </div>
     <div id="qHint" style="font-size:13px;margin:6px 2px 10px"></div>
     <div class="formgrid docIn" style="margin-top:6px">
-      <div class="cell c6"><label>ملاحظات</label><input id="mNoteIn" placeholder="ملاحظة"></div>
+      <div class="cell c6"><label>ملاحظات (لكل الفسح)</label><input id="mNoteIn" placeholder="ملاحظة"></div>
     </div>
-    <div class="docOut"><div id="cartBox" style="margin-top:10px"></div></div>
+    <div><div id="cartBox" style="margin-top:10px"></div></div>
 
     <div class="step docOut"><b>4</b><span>رسوم التوصيل/التركيب ثم العمولة</span></div>
     <div class="formgrid docOut">
@@ -1203,7 +1211,7 @@ function pMove(){
         <button type="button" class="out" id="rfOut" onclick="setRecentFilter('outbound')">📤 منصرف</button>
       </div></div>
     <div class="formgrid" style="margin-bottom:10px">
-      <div class="cell c4"><label>بحث (موديل/فسح/فاتورة/مورد)</label><input id="rcSearch" placeholder="🔍 اكتب للبحث في كل الحركات..." oninput="renderRecent()"></div>
+      <div class="cell c4"><label>بحث ذكي (موديل/فسح/فاتورة/مورد/ملاحظة/عميل/جوال)</label><input id="rcSearch" placeholder="🔍 ابحث في كل شيء حتى الملاحظات..." oninput="renderRecent()"></div>
       <div class="cell c3"><label>من تاريخ</label><input id="rcFrom" type="date" onchange="renderRecent()"></div>
       <div class="cell c3"><label>إلى تاريخ</label><input id="rcTo" type="date" onchange="renderRecent()"></div>
       <div class="cell c2"><label>عدد الحركات</label><select id="rcLimit" onchange="renderRecent()">
@@ -1225,7 +1233,7 @@ function setRecentFilter(t){
   renderRecent();
 }
 function setType(t){
-  if(t!==mType&&t!=="outbound")saleCart=[];
+  if(t!==mType)saleCart=[];   // سلة الأصناف تخص نوعاً واحداً — تُفرَّغ عند تغيير النوع
   mType=t;
   ["tbIn","tbOut","tbAdj"].forEach(id=>$("#"+id)?.classList.remove("on"));
   const map={inbound:"tbIn",outbound:"tbOut",adjustment:"tbAdj"};
@@ -1240,7 +1248,8 @@ function setType(t){
   if(wp)wp.style.display=(t==="adjustment")?"none":"block";
   if(lp)lp.textContent=(t==="inbound")?"سعر التكلفة * ﷼":"سعر البيع * ﷼";
   const qp=$("#qPrice");if(qp)qp.placeholder=(t==="inbound")?"التكلفة *":(t==="adjustment")?"السعر":"سعر البيع *";
-  if(sb)sb.textContent=(t==="outbound")?"✓ حفظ الفاتورة":"✓ حفظ الحركة";
+  if(sb)sb.textContent=(t==="outbound")?"✓ حفظ الفاتورة":(t==="inbound")?"✓ حفظ الفسح":"✓ حفظ الحركة";
+  const ab=$("#qAddBtn");if(ab)ab.style.display=(t==="adjustment")?"none":"";   // زر الإضافة للقائمة في الوارد والمنصرف
   const mm=$("#mMsg");if(mm)mm.innerHTML="";   // مسح الرسائل عند تغيير نوع الحركة
   const rb=$("#recoBox");if(rb)rb.innerHTML="";
   ["customsHint","invoiceHint"].forEach(id=>{const e=$("#"+id);if(e)e.innerHTML="";});
@@ -1346,7 +1355,7 @@ function qHint(){
     : `<span style="color:var(--red);font-weight:800">⚠️ لا رصيد متاح لـ«${esc(itemModel(qPicked))}» — ➕ أضِف الفسح (وارد) أولاً حتى يمكنك البيع.</span>`;
 }
 /* Enter في حقل السعر: منصرف → يضيف للفاتورة · وارد/تسوية → يحفظ مباشرة */
-function qPriceEnter(){ if(mType==="outbound")qAdd(); else saveMove(); }
+function qPriceEnter(){ if(mType==="adjustment")saveMove(); else qAdd(); }
 /* السطر المعلّق في صف الإدخال السريع (لم يُضَف بعد للفاتورة) */
 function qCurrentLine(){ if(!qPicked)return null; const q=toNum($("#qQty")?.value); if(!(q>0))return null; return {itemId:qPicked.id,qty:q,price:toNum($("#qPrice")?.value),fee:0}; }
 /* مراجعة فورية: إجمالي الأصناف + التركيب مقابل قيمة الفاتورة المسجّلة (العمولة غير محتسبة) */
@@ -1445,9 +1454,9 @@ function qAdd(){
   if(!qPicked)return show("اكتب أول حروف الموديل واختر الصنف من القائمة المنسدلة.","err");
   const id=qPicked.id,q=toNum($("#qQty")?.value),p=toNum($("#qPrice")?.value);
   if(!(q>0))return show("أدخل كمية صحيحة.","err");
-  if(!(p>0))return show("أدخل سعر البيع للصنف (إجباري).","err");
-  const avail=qAvail(id);
-  if(q>avail)return show(`⚠️ المتاح للبيع ${avail} فقط من «${esc(itemModel(qPicked))}»${avail<=0?"":` وقد طلبت ${q}`}.<br><b style="color:var(--green)">➕ الرجاء إضافة الفسح (وارد) أولاً حتى يمكنك البيع.</b>`,"err");
+  if(!(p>0))return show(mType==="inbound"?"أدخل سعر التكلفة للصنف (إجباري).":"أدخل سعر البيع للصنف (إجباري).","err");
+  if(mType==="outbound"){const avail=qAvail(id);
+    if(q>avail)return show(`⚠️ المتاح للبيع ${avail} فقط من «${esc(itemModel(qPicked))}»${avail<=0?"":` وقد طلبت ${q}`}.<br><b style="color:var(--green)">➕ الرجاء إضافة الفسح (وارد) أولاً حتى يمكنك البيع.</b>`,"err");}
   saleCart.push({itemId:id,qty:q,price:p,fee:0});
   renderCart();msg.innerHTML="";
   qPicked=null;$("#qItem").value="";$("#qQty").value="";$("#qPrice").value="";$("#qHint").innerHTML="";
@@ -1517,17 +1526,18 @@ function qEditCart(idx){
 }
 function renderCart(){
   const box=$("#cartBox");if(!box)return;
-  if(mType!=="outbound"||!saleCart.length){box.innerHTML="";try{recoCheck();}catch(e){}return;}
+  if(!(mType==="outbound"||mType==="inbound")||!saleCart.length){box.innerHTML="";try{recoCheck();}catch(e){}return;}
   try{recoCheck();}catch(e){}
   const total=saleCart.reduce((s,l)=>s+l.qty*l.price,0);
   const feeLines=saleCart.reduce((s,l)=>s+(l.fee||0),0);
-  const anyFee=feeLines>0;
-  box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>الصنف/الموديل</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th>${anyFee?"<th>رسوم تركيب/توصيل</th>":""}<th></th></tr></thead>
+  const anyFee=mType==="outbound"&&feeLines>0;
+  const priceLbl=mType==="inbound"?"التكلفة":"السعر",totLbl=mType==="inbound"?"إجمالي التكلفة":"إجمالي البيع";
+  box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>الصنف/الموديل</th><th>الكمية</th><th>${priceLbl}</th><th>الإجمالي</th>${anyFee?"<th>رسوم تركيب/توصيل</th>":""}<th></th></tr></thead>
     <tbody>${saleCart.map((l,idx)=>{const it=DB.items.find(x=>x.id===l.itemId)||{};
       return `<tr><td>${esc(itemModel(it))}</td><td>${l.qty}</td><td>${money(l.price)}</td><td>${money(l.qty*l.price)}</td>${anyFee?`<td>${l.fee?money(l.fee):"—"}</td>`:""}
         <td style="white-space:nowrap"><button class="btn amber sm" onclick="qEditCart(${idx})">تعديل</button>
           <button class="btn red sm" onclick="saleCart.splice(${idx},1);renderCart()">حذف</button></td></tr>`;}).join("")}
-    <tr><td colspan="3"><b>إجمالي البيع</b></td><td colspan="${anyFee?3:2}"><b>${money(total)} ﷼</b></td></tr>
+    <tr><td colspan="3"><b>${totLbl}</b></td><td colspan="${anyFee?3:2}"><b>${money(total)} ﷼</b></td></tr>
     ${anyFee?`<tr><td colspan="3"><b>رسوم التركيب/التوصيل (للأصناف)</b></td><td colspan="3"><b>${money(feeLines)} ﷼</b></td></tr>`:""}</tbody></table></div>`;
 }
 function saveMove(){
@@ -1573,26 +1583,45 @@ function saveMove(){
     clearMove(true,true);flashRecent(firstMvId);printInvoice(gid);   // يُظهر الفاتورة المطبوعة ويُضيء الحركة في السجل
     return;
   }
-  // وارد / تسوية — صنف واحد (من صف الإدخال السريع)
+  // وارد — قد يحوي أكثر من صنف بنفس الفسح (سلة)
+  if(mType==="inbound"){
+    const lines=saleCart.slice();const cur=qCurrentLine();if(cur)lines.push(cur);
+    if(!lines.length)return show("أضِف صنفاً واحداً على الأقل للفسح.","err");
+    if(lines.some(l=>!(l.price>0)))return show("أدخل سعر التكلفة لكل صنف (إجباري).","err");
+    const supId=+($("#mSupplier")?.value)||null;
+    if(!simpleCo()&&!supId)return show("اختر المورد (إجباري للوارد).","err");
+    const cv=($("#mCustoms").value||"").trim();
+    if(!simpleCo()&&!cv)return show("أدخل رقم الفسح (إجباري للوارد).","err");
+    if(cv&&customsUsed(cv)){checkCustomsDup();return show(`⛔ رقم الفسح «${cv}» مُسجّل مسبقاً — لا يُقبل تكراره.`,"err");}
+    // تنبيه غرف النوم على مجموع الكمية لكل موديل في هذا الفسح
+    const needBed={};lines.forEach(l=>needBed[l.itemId]=(needBed[l.itemId]||0)+l.qty);
+    for(const id in needBed){const it=DB.items.find(x=>x.id===+id);
+      if(it&&normCat(it.category)==="غرف نوم"&&(stockOf(+id)+needBed[id])>1
+        &&!confirm(`⚠️ تنبيه: «${itemModel(it)}» من فئة غرف النوم، وسيصبح رصيده ${stockOf(+id)+needBed[id]}.\nغير المعتاد وجود أكثر من غرفة واحدة من نفس الموديل. هل أنت متأكد من المتابعة؟`))return;}
+    const note=$("#mNoteIn")?.value||"";let firstMvId=null;
+    lines.forEach((l,idx)=>{const item=DB.items.find(x=>x.id===l.itemId);item.qty+=l.qty;
+      const mid=nid("movement");if(idx===0)firstMvId=mid;
+      DB.movements.unshift({id:mid,uid:uidGen(),companyId:CO,itemId:item.id,type:"inbound",qty:l.qty,price:l.price||0,
+        comm:0,fee:0,model:itemModel(item),invoice:"",invGid:"",address:"",supplierId:supId,customs:cv,
+        date,note,balAfter:item.qty,userId:ME.id,userName:ME.name,at:new Date().toISOString()});});
+    logAct("وارد",`فسح ${cv} — ${lines.length} صنف`);save();
+    saleCart=[];show(`✔ تم تسجيل الفسح ${cv} (${lines.length} صنف).`,"ok");
+    clearMove(true,true);flashRecent(firstMvId);
+    return;
+  }
+  // تسوية — صنف واحد
   if(!qPicked)return show("اكتب الموديل واختره من القائمة أولاً.","err");
   const qty=toNum($("#qQty")?.value);if(!qty||qty<=0)return show("أدخل كمية صحيحة.","err");
-  if(mType==="inbound"&&!(toNum($("#qPrice")?.value)>0))return show("أدخل سعر التكلفة (إجباري).","err");
-  if(mType==="inbound"&&!simpleCo()&&!(+($("#mSupplier")?.value)))return show("اختر المورد (إجباري للوارد).","err");
-  if(mType==="inbound"&&!simpleCo()&&!($("#mCustoms").value||"").trim())return show("أدخل رقم الفسح (إجباري للوارد).","err");
-  if(mType==="inbound"){const cv=($("#mCustoms").value||"").trim();if(cv&&customsUsed(cv)){checkCustomsDup();return show(`⛔ رقم الفسح «${cv}» مُسجّل مسبقاً — لا يُقبل تكراره.`,"err");}}
   const item=DB.items.find(i=>i.id===qPicked.id);
-  // تنبيه: غرف النوم أطقم فريدة — غير معتاد أن يزيد رصيد الموديل الواحد عن 1
-  if(mType==="inbound"&&normCat(item.category)==="غرف نوم"&&(stockOf(item.id)+qty)>1
-     &&!confirm(`⚠️ تنبيه: «${itemModel(item)}» من فئة غرف النوم، وسيصبح رصيده ${stockOf(item.id)+qty}.\nغير المعتاد وجود أكثر من غرفة واحدة من نفس الموديل. هل أنت متأكد من المتابعة؟`))return;
   const mvId=nid("movement");
   item.qty+=qty;
   DB.movements.unshift({id:mvId,uid:uidGen(),companyId:CO,itemId:item.id,type:mType,qty,price:toNum($("#qPrice")?.value)||0,
-    comm:0,model:itemModel(item),invoice:"",invGid:"",address:"",supplierId:+($("#mSupplier")?.value)||null,
-    customs:mType==="inbound"?($("#mCustoms").value||""):"",date,note:$("#mNoteIn")?.value||"",
+    comm:0,model:itemModel(item),invoice:"",invGid:"",address:"",supplierId:null,
+    customs:"",date,note:$("#mNoteIn")?.value||"",
     balAfter:item.qty,userId:ME.id,userName:ME.name,at:new Date().toISOString()});
   logAct(typeAr(mType),`${itemModel(item)} كمية ${qty}`);save();
   show(`✔ تم تسجيل ${typeAr(mType)} «${itemModel(item)}» بكمية ${qty}. الرصيد الآن: ${item.qty}`,"ok");
-  clearMove(false,true);flashRecent(mvId);   // لا يعود لإدخال جديد — بل يُظهر الحركة المُضافة
+  clearMove(false,true);flashRecent(mvId);
 }
 /* حساب «الرصيد بعد كل حركة» ديناميكياً (ترتيب زمني لكل صنف) — يتحدّث تلقائياً بعد أي حذف/تعديل */
 function balAfterMap(){
@@ -1610,14 +1639,15 @@ function showFewerRecent(){if($("#rcLimit"))$("#rcLimit").value="5";renderRecent
 function renderRecent(){
   const tb=$("#recentMoves");if(!tb)return;
   const BAL=balAfterMap();
-  const q=($("#rcSearch")?.value||"").toLowerCase().trim();
+  const q=($("#rcSearch")?.value||"").trim();
   const from=$("#rcFrom")?.value||"",to=$("#rcTo")?.value||"";
   const lim=$("#rcLimit")?+$("#rcLimit").value:25;
   let list=cmoves();if(recentType)list=list.filter(m=>m.type===recentType);
   if(from)list=list.filter(m=>(m.date||"")>=from);
   if(to)list=list.filter(m=>(m.date||"")<=to);
   if(q)list=list.filter(m=>{const it=DB.items.find(i=>i.id===m.itemId)||{};const sup=DB.suppliers.find(x=>x.id===m.supplierId);
-    return ((m.model||itemModel(it))+" "+(it.name||"")+" "+(m.customs||"")+" "+(m.invoice||"")+" "+(sup?sup.name:"")+" "+(m.userName||"")).toLowerCase().includes(q);});
+    const hay=[(m.model||itemModel(it)),it.name,m.customs,m.invoice,(sup?sup.name:""),m.userName,m.note,m.address,m.date,typeAr(m.type),m.cancelled?"ملغي":""].join(" ");
+    return smartMatch(hay,q);});
   // ترتيب الأحدث أولاً بنفس مفتاح حساب الرصيد (التاريخ ثم وقت الإنشاء) — حتى تتطابق أرقام «الرصيد بعدها» مع ترتيب الصفوف
   list=list.slice().sort((a,b)=>mvCmpAsc(b,a));
   const total=list.length;const shown=lim>0?list.slice(0,lim):list;
@@ -1859,6 +1889,8 @@ function editMovement(id){
     <div id="em_msg" style="color:var(--red);font-size:13px;margin-bottom:8px"></div>
     <div style="display:flex;gap:8px"><button class="btn green" onclick="saveMovement(${id})">حفظ</button>
       <button class="btn gray" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;
+  const pm=$("#printModal");if(pm)pm.remove();   // أغلق نافذة عرض/بحث الفسح حتى لا تُفتح شاشة التعديل خلفها
+  el.style.zIndex="140";
   document.body.appendChild(el);
 }
 /* ===== سجل التعديلات المرئي: ما الذي تغيّر في الحركة (قبل ← بعد) ===== */
@@ -2019,7 +2051,8 @@ function lookupCustoms(){
   showPrint(`${brandHead()}<h2>📦 نتائج البحث عن رقم الفسح ${esc(q)}</h2>
     ${cancelledRow?`<div style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:10px;padding:12px 16px;font-weight:800;font-size:16px;margin-bottom:10px">⛔ رقم الفسح ${esc(q)} مُسجّل كـ«ملغي» بتاريخ ${esc((cancelledRow.date||"").slice(0,10))} — بدون أصناف أو تفاصيل.</div>`:""}
     <div style="margin-bottom:10px;color:var(--muted)">عدد حركات الوارد: <b>${lines.filter(m=>!m.cancelled).length}</b> · إجمالي الكمية: <b>${totalQty}</b> · إجمالي التكلفة: <b>${money(totalVal)} ﷼</b></div>
-    <table><tr><th>التاريخ</th><th>الموديل / الصنف</th><th>المورد</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th><th>المتبقي من الدفعة</th><th>الموظف</th><th class="no-print"></th></tr>${rows}</table>`);
+    <table><tr><th>التاريخ</th><th>الموديل / الصنف</th><th>المورد</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th><th>المتبقي من الدفعة</th><th>الموظف</th><th class="no-print"></th></tr>${rows}</table>`,
+    `<button class="btn blue" onclick="printCustoms('${String(q).replace(/'/g,"\\'")}')">🖨️ طباعة الفسح مجمّعاً</button>`);
 }
 function lookupInvoice(){
   const no=prompt("أدخل رقم فاتورة البيع للبحث عن جميع تفاصيلها:");if(no===null)return;
@@ -2210,9 +2243,27 @@ function showPrint(inner,extraActions){
   document.body.appendChild(m);
 }
 function brandHead(){const c=curCompany();return `<div class="co">${c.logo?`<img src="${c.logo}">`:`<span style="font-size:26px">${esc(c.icon||"🏢")}</span>`}<h3 style="margin:0">${esc(c.name||"شركتي")}</h3></div>`;}
+/* طباعة الفسح مجمّعاً: كل الأصناف التي تحمل نفس رقم الفسح في ورقة واحدة */
+function printCustoms(no){
+  no=String(no||"").trim();if(!no){toast("لا يوجد رقم فسح");return;}
+  const lines=cmoves().filter(m=>m.type==="inbound"&&String(m.customs||"").trim()===no);
+  if(!lines.length){toast("لا يوجد فسح بهذا الرقم");return;}
+  const cancelled=lines.find(m=>m.cancelled),real=lines.filter(m=>!m.cancelled);
+  const totQty=real.reduce((s,m)=>s+m.qty,0),totVal=real.reduce((s,m)=>s+m.qty*(m.price||0),0);
+  const f=real[0]||lines[0];const sup=DB.suppliers.find(s=>s.id===f.supplierId);
+  const rows=real.map(m=>{const it=DB.items.find(x=>x.id===m.itemId)||{};
+    return `<tr><td style="text-align:right">${esc(m.model||itemModel(it))}</td><td>${m.qty}</td><td>${money(m.price||0)}</td><td>${money(m.qty*(m.price||0))}</td></tr>`;}).join("");
+  showPrint(`${brandHead()}<h2>📦 فسح وارد رقم ${esc(no)}</h2>
+    ${cancelled?`<div style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:10px;padding:10px;font-weight:800;margin-bottom:8px">⛔ هذا الفسح مُسجّل كملغي.</div>`:""}
+    <div style="margin-bottom:8px">التاريخ: <b>${esc((f.date||"").slice(0,10))}</b> · المورد: <b>${esc(sup?sup.name:"—")}</b> · عدد الأصناف: <b>${real.length}</b></div>
+    ${real.length?`<table><tr><th>الموديل / الصنف</th><th>الكمية</th><th>سعر التكلفة</th><th>الإجمالي</th></tr>${rows}
+      <tr style="background:#f1f5f9;font-weight:800"><td>الإجمالي</td><td>${totQty}</td><td></td><td>${money(totVal)} ﷼</td></tr></table>`:""}
+    ${f.note?`<div style="margin-top:8px">ملاحظات: ${esc(f.note)}</div>`:""}`);
+}
 function printReceipt(id){
   const m=DB.movements.find(x=>x.id===id);if(!m)return;
   if(m.invGid&&m.type==="outbound"){printInvoice(m.invGid);return;}
+  if(m.type==="inbound"&&String(m.customs||"").trim()){printCustoms(m.customs);return;}   // طباعة الفسح مجمّعاً
   const it=DB.items.find(i=>i.id===m.itemId)||{};const sup=DB.suppliers.find(x=>x.id===m.supplierId);
   const bal=balAfterMap()[m.id];
   const priceLbl=m.type==="inbound"?"سعر التكلفة":"السعر";
@@ -2426,8 +2477,8 @@ function pCustomers(){
   renderCustomers();
 }
 function renderCustomers(){
-  const tb=$("#cTbl");if(!tb)return;const q=($("#cSearch")?.value||"").toLowerCase().trim();
-  let list=ccusts();if(q)list=list.filter(c=>((c.name||"")+" "+(c.phone||"")+" "+(c.note||"")).toLowerCase().includes(q));
+  const tb=$("#cTbl");if(!tb)return;const q=($("#cSearch")?.value||"").trim();
+  let list=ccusts();if(q)list=list.filter(c=>smartMatch((c.name||"")+" "+(c.phone||"")+" "+(c.note||""),q));
   tb.innerHTML=list.map(c=>`<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone||"")}</td><td style="color:var(--muted)">${esc(c.note||"")}</td><td>${custMoveCount(c.name)}</td>
     <td class="no-print" style="white-space:nowrap">${can("canEdit")?`<button class="btn blue sm" onclick="editCustomer(${c.id})">تعديل</button>`:""}${can("canDelete")?`<button class="btn red sm" onclick="delCustomer(${c.id})">حذف</button>`:""}</td></tr>`).join("")
     ||`<tr><td colspan="5" class="empty">لا عملاء بعد — أضِف أول عميل.</td></tr>`;
