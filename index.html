@@ -14858,7 +14858,25 @@ function cloudBootstrapAdmin(u,password,fail){
     } else fail('تعذّر تجهيز حساب المدير السحابي: '+((e&&e.message)||''));
   });
 }
+/* بوابة التحديث الإجباري عند الدخول: إن كان الخادم يقدّم إصداراً أحدث من هذا الجهاز يُحدَّث الجهاز قبل أي قراءة أو كتابة
+   (يمنع جهازاً قديماً — خاصة بعد غياب طويل — من الكتابة في التخزين القديم). فحص سريع بمهلة 4 ثوانٍ؛ فشله لا يمنع الدخول. */
+var _gateOk=false;
+function forceUpdateGate(go){
+  if(_gateOk||typeof fetch!=='function'){ go(); return; }
+  var fin=false, next=function(){ if(fin) return; fin=true; _gateOk=true; go(); };
+  var tm=setTimeout(next,4000);
+  try{ fetch('build.txt?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():null; }).then(function(t){
+      clearTimeout(tm); if(fin) return; t=t?String(t).trim().split(/\s+/)[0]:'';
+      if(t&&t>String(APP_BUILD)&&!isFileCopy()){
+        var k='veg_erp_upd_try', tried=''; try{ tried=sessionStorage.getItem(k)||''; }catch(e){}
+        if(tried!==t){ fin=true; try{ sessionStorage.setItem(k,t); }catch(e){}
+          try{ loginBusy(true,'🔄 تحديث إجباري إلى الإصدار '+t+' — جارٍ إعادة تحميل النظام…'); }catch(e){}
+          setTimeout(reloadNow,600); return; } }
+      next(); }).catch(function(){ clearTimeout(tm); next(); });
+  }catch(e){ clearTimeout(tm); next(); }
+}
 function afterCloudAuth(user,username){
+  if(!_gateOk){ forceUpdateGate(function(){ afterCloudAuth(user,username); }); return; }
   if(cloudAuthBusy) return; cloudAuthBusy=true;
   var auto=!username;   /* استئناف جلسة محفوظة عند فتح الصفحة (ليس محاولة دخول من المستخدم) */
   var le=document.getElementById('loginErr');
