@@ -1616,6 +1616,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
       <input type="text" id="accSearch" oninput="renderAccounts()" placeholder="🔍 ابحث باسم المورد أو العميل" style="width:240px;max-width:100%">
       <select id="accSupGroup" onchange="renderAccounts()" title="تصفية الموردين بالمجموعة" style="max-width:100%"></select>
       <select id="accClGroup" onchange="renderAccounts()" title="تصفية العملاء بالمجموعة" style="max-width:100%"></select>
+      <button class="btn btn-sm" id="accZeroBtn" onclick="accZeroToggle()" title="الأرصدة الصفرية مخفية افتراضياً؛ البحث بالاسم يُظهر أي جهة"></button>
       <button class="btn btn-sm" onclick="exportTable('accounts')">تصدير الأرصدة Excel</button>
     </span></div>
   <div class="sec-title acc-fold no-print" data-fold="paymentFormBox" onclick="accFold('paymentFormBox')"><span class="fold-ic">▾</span> تسجيل سداد / تحصيل</div>
@@ -2493,7 +2494,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-15-a';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-15-b';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -2908,6 +2909,7 @@ if(USING_PRESET) persist(); /* أول تشغيل لنسخة مستخدم مُص�
 var ME=null;
 var draft={p:{lines:[],editId:null},s:{lines:[],editId:null}};
 var editId={r:null,e:null,sup:null,cl:null,wh:null,it:null,u:null,un:null,os:null,pay:null,disc:null,jrn:null,oa:null,ot:null,bom:null,pr:null,oh:null};
+var _accZero=(function(){ try{ return localStorage.getItem('accZero')==='1'; }catch(e){ return false; } })();
 var ledgerView={type:null,id:null}, _payFrom='', _payTo='', _payLimit=10, _payAll=false;
 
 /* ---------- أدوات عامة ---------- */
@@ -5436,7 +5438,7 @@ function imgPrint(src,html){ var d=document.getElementById('imgPrint'); if(!d){ 
    + حركات يدوية: إيداع/صرف/تحويل بين الخزينة والبنك/رصيد افتتاحي.
    ========================================================================== */
 var CASH_ACCTS={cash:'💵 الخزينة',bank:'🏦 البنك'}, _cashAcct='cash', _cashFrom='', _cashTo='', _cashLimit=10, _cashAll=false;
-var _cashFold=(function(){ try{ var v=localStorage.getItem('cashFold'); return v===null?true:v==='1'; }catch(e){ return true; } })();
+var _cashFold=(function(){ try{ var v=localStorage.getItem('cashFold'); return v==='1'; }catch(e){ return true; } })();
 function cashFoldToggle(){ _cashFold=!_cashFold; try{ localStorage.setItem('cashFold',_cashFold?'1':'0'); }catch(e){} renderCash(); }
 function cashMore(n){ if(n==='all') _cashAll=true; else _cashLimit+=n; renderCash(); }
 function cashDates(k,v){ if(k==='f') _cashFrom=v; else _cashTo=v; _cashAll=true; renderCash(); }
@@ -5514,7 +5516,7 @@ function renderCash(){
   var M=cashMoves(), bc=0,bb=0,ti=0,to=0;
   M.forEach(function(m){ var v=m.inn-m.out; if(m.acct==='cash') bc+=v; else bb+=v; if(m.date===td){ ti+=m.inn; to+=m.out; } });
   var tile=function(ic,lbl,v,cls){ return '<div class="tt-tile'+(cls?' '+cls:'')+'"><span class="tt-ti">'+ic+'</span><div><div class="tt-tv">'+v+'</div><div class="tt-tl">'+lbl+'</div></div></div>'; };
-  var h='<div class="cash-card"><div class="tt-head"><b class="tt-title">🏦 الخزينة والبنك'+esc(deptTag())+'</b><span class="tt-tools"><button class="btn-sm" onclick="cashFoldToggle()">'+(_cashFold?'▸ عرض الإدخال والحركات':'▾ طيّ')+'</button>'+(ME.role==='admin'?'<button class="btn-sm" onclick="cashToggle(false)">⚙ إيقاف</button>':'')+'</span></div>'
+  var h='<div class="cash-card"><div class="tt-head"><b class="tt-title">🏦 الخزينة والبنك'+esc(deptTag())+'</b><span class="tt-tools"><button class="btn-sm" onclick="cashFoldToggle()">'+(_cashFold?'▸ عرض الإدخال والحركات':'▾ طيّ الحركات')+'</button>'+(ME.role==='admin'?'<button class="btn-sm" onclick="cashToggle(false)">⚙ إيقاف</button>':'')+'</span></div>'
     +'<div class="tt-tiles">'+tile('💵','رصيد الخزينة',money(bc),bc<0?'t-bad':'')+tile('🏦','رصيد البنك',money(bb),bb<0?'t-bad':'')+tile('💰','الإجمالي',money(bc+bb),'')+tile('⬇️','وارد اليوم',money(ti),'')+tile('⬆️','منصرف اليوم',money(to),'')+'</div>';
   if(_cashFold){ box.innerHTML=h+'</div>'; cashTypeChange(); return; }
   if(can('canAdd')) h+='<div class="cash-form"><select id="cs_type" onchange="cashTypeChange()"><option value="in">⬇️ إيداع / وارد</option><option value="out">⬆️ صرف / منصرف</option><option value="c2b">💵→🏦 إيداع الخزينة في البنك</option><option value="b2c">🏦→💵 سحب من البنك للخزينة</option><option value="open">📌 رصيد افتتاحي</option></select>'
@@ -9683,28 +9685,32 @@ function renderAccounts(){
   tg('accPayTitle',full); tg('accPayBox',full);
   fillSelect('accSupGroup',groupOpts('sup','كل مجموعات الموردين'));
   fillSelect('accClGroup',groupOpts('cl','كل مجموعات العملاء'));
-  var t=partyTotals(),h='',A=0,B=0,C=0,D=0,OA=0,DSs=0;
+  var t=partyTotals(),h='',A=0,B=0,C=0,D=0,OA=0,DSs=0, zS=0, zC=0;
   var q=(val('accSearch')||'').trim(), sg=val('accSupGroup'), cg=val('accClGroup');
   db.suppliers.forEach(function(s){
     if(q&&s.name.indexOf(q)<0) return;
     if(sg&&s.groupId!==+sg) return;
     var v=t.sup[s.id],sdisc=+v.disc||0,net=v.buy-v.ret,bal=supBal(v); A+=v.buy;B+=v.ret;C+=v.paid;D+=bal;OA+=v.opening;DSs+=sdisc;   /* نفس معادلة الكشف والتقارير (تشمل الخصم المكتسب والتسويات) */
+    if(!_accZero&&!q&&Math.abs(bal)<0.005){ zS++; return; }
     h+='<tr><td class="name">'+esc(s.name)+'</td><td>'+money(v.buy)+'</td><td>'+money(v.ret)+'</td><td>'+money(net)+'</td>'
       +'<td class="muted">'+money(v.opening)+'</td><td>'+money(v.paid)+'</td><td class="'+(sdisc>0.005?'':'muted')+'" style="'+(sdisc>0.005?'color:#1f7a45;font-weight:700':'')+'">'+money(sdisc)+'</td><td class="'+balCls(bal)+'">'+money(bal)+'</td>'
       +'<td><button class="btn-sm" onclick="showLedger(\'supplier\','+s.id+')">عرض</button></td></tr>';
   });
-  document.getElementById('tbSuppliers').innerHTML=h?h+'<tr class="total-row"><td>الإجمالي'+(sg?' — '+esc(groupName('sup',sg)):'')+'</td><td>'+money(A)+'</td><td>'+money(B)+'</td><td>'+money(A-B)+'</td><td>'+money(OA)+'</td><td>'+money(C)+'</td><td>'+money(DSs)+'</td><td>'+money(D)+'</td><td></td></tr>'
+  var zNote=function(n,cols){ return n?'<tr class="no-print"><td colspan="'+cols+'" class="mini" style="text-align:right">أُخفيت '+n+' جهة رصيدها صفر — <a href="#" onclick="accZeroToggle();return false">عرض جميع الأرصدة</a> (الإجمالي أدناه يشمل الجميع)</td></tr>':''; };
+  var zb=document.getElementById('accZeroBtn'); if(zb) zb.textContent=_accZero?'🙈 إخفاء الأرصدة الصفرية':'👁 عرض جميع الأرصدة';
+  document.getElementById('tbSuppliers').innerHTML=(h||zS)?h+zNote(zS,9)+'<tr class="total-row"><td>الإجمالي'+(sg?' — '+esc(groupName('sup',sg)):'')+'</td><td>'+money(A)+'</td><td>'+money(B)+'</td><td>'+money(A-B)+'</td><td>'+money(OA)+'</td><td>'+money(C)+'</td><td>'+money(DSs)+'</td><td>'+money(D)+'</td><td></td></tr>'
     :'<tr><td colspan="9" class="empty">لا يوجد موردون مطابقون.</td></tr>';
   var h2='',E=0,F=0,G=0,H=0,OB=0,DS=0;
   db.clients.forEach(function(c){
     if(q&&c.name.indexOf(q)<0) return;
     if(cg&&c.groupId!==+cg) return;
     var v=t.cl[c.id],disc=+v.disc||0,net=v.sell-v.ret,bal=net+v.opening-v.recv-disc+(v.adj||0); E+=v.sell;F+=v.ret;G+=v.recv;H+=bal;OB+=v.opening;DS+=disc;
+    if(!_accZero&&!q&&Math.abs(bal)<0.005){ zC++; return; }
     h2+='<tr><td class="name">'+esc(c.name)+'</td><td>'+money(v.sell)+'</td><td>'+money(v.ret)+'</td><td>'+money(net)+'</td>'
       +'<td class="muted">'+money(v.opening)+'</td><td>'+money(v.recv)+'</td><td class="'+(disc>0.005?'neg':'muted')+'">'+money(disc)+'</td><td class="'+balCls(bal)+'">'+money(bal)+'</td>'
       +'<td><button class="btn-sm" onclick="showLedger(\'client\','+c.id+')">عرض</button></td></tr>';
   });
-  document.getElementById('tbClients').innerHTML=h2?h2+'<tr class="total-row"><td>الإجمالي'+(cg?' — '+esc(groupName('cl',cg)):'')+'</td><td>'+money(E)+'</td><td>'+money(F)+'</td><td>'+money(E-F)+'</td><td>'+money(OB)+'</td><td>'+money(G)+'</td><td>'+money(DS)+'</td><td>'+money(H)+'</td><td></td></tr>'
+  document.getElementById('tbClients').innerHTML=(h2||zC)?h2+zNote(zC,9)+'<tr class="total-row"><td>الإجمالي'+(cg?' — '+esc(groupName('cl',cg)):'')+'</td><td>'+money(E)+'</td><td>'+money(F)+'</td><td>'+money(E-F)+'</td><td>'+money(OB)+'</td><td>'+money(G)+'</td><td>'+money(DS)+'</td><td>'+money(H)+'</td><td></td></tr>'
     :'<tr><td colspan="9" class="empty">لا يوجد عملاء مطابقون.</td></tr>';
   var hp='', PL=db.payments.slice().sort(function(a,b){return a.date<b.date?1:-1;}), PN=PL.length;
   if(_payFrom||_payTo) PL=PL.filter(function(p){ return (!_payFrom||p.date>=_payFrom)&&(!_payTo||p.date<=_payTo); });
@@ -9828,6 +9834,7 @@ function hideLedger(){ ledgerView={type:null,id:null};
   ['ledgerTitle','ledgerBox','ledgerTools'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
 }
 /* ===== طي/عرض أقسام شاشة الحسابات (لتنظيم الشاشة) — الحالة تُحفَظ لكل جهاز ===== */
+function accZeroToggle(){ _accZero=!_accZero; try{ localStorage.setItem('accZero',_accZero?'1':'0'); }catch(e){} renderAccounts(); }
 function accFold(id){
   var body=document.getElementById(id); if(!body) return;
   var hidden=(body.style.display==='none');
