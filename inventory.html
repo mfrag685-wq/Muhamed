@@ -299,7 +299,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0d9488;box-sh
    ============================================================ */
 const KEY="inv_system_v2";
 /* رقم إصدار التطبيق — يُزاد مع كل تحديث؛ يُقارَن بالنسخة المنشورة لإظهار زر التحديث */
-const APP_VERSION="2026-12-07-01";
+const APP_VERSION="2026-12-18-01";
 let DB,ME;
 /* التحقق من توفّر نسخة أحدث بجلب الملف نفسه (بدون كاش) ومقارنة رقم الإصدار */
 function checkForUpdate(){
@@ -1274,6 +1274,16 @@ if(!window._acClickAway){window._acClickAway=1;document.addEventListener("click"
   if(ac&&ac.style.display!=="none"){var code=document.getElementById("mCode");if(!(e.target===code||ac.contains(e.target)))ac.style.display="none";}
   var qa=document.getElementById("qAcList");
   if(qa&&qa.style.display!=="none"){var qi=document.getElementById("qItem");if(!(e.target===qi||qa.contains(e.target)))qa.style.display="none";}
+});}
+/* مفتاح Esc يُغلق أي قائمة منبثقة ثم أعلى نافذة مفتوحة (عدا نافذة التحديث الإجباري) */
+if(!window._escClose){window._escClose=1;document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape")return;
+  var pop=document.getElementById("ieAcPop");if(pop){pop.remove();return;}
+  var qa=document.getElementById("qAcList");if(qa&&qa.style.display!=="none"){qa.style.display="none";return;}
+  var ac=document.getElementById("mAc");if(ac&&ac.style.display!=="none"){ac.style.display="none";return;}
+  if(document.getElementById("updOverlay"))return;   // التحديث الإجباري لا يُغلق
+  var ov=document.querySelectorAll(".modal, #printModal");
+  if(ov.length)ov[ov.length-1].remove();
 });}
 function pickItem(id){
   picked=DB.items.find(i=>i.id===id);
