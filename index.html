@@ -2015,7 +2015,8 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
       <div class="field"><label>طريقة تتبّع المخزون</label><select id="it_bykg" onchange="onItemTrackChange()">
         <option value="0">بالوحدة (صندوق/شوال…)</option>
         <option value="1">بالكيلو — يُخزَّن ويُسحب بالكيلوجرام</option>
-        <option value="service">خدمي — بلا وزن (طبالي خشب/رول تغليف/أكياس…)</option></select>
+        <option value="service">خدمي — بلا وزن (طبالي خشب/رول تغليف/أكياس…)</option>
+        <option value="nostock">تسوية/فاتورة مجمعة — بلا مخزون (للأرصدة والضريبة فقط)</option></select>
         <span class="mini">«بالكيلو» للأصناف ذات أوزان صناديق مختلفة (بطاطس…). «خدمي» لأصناف تُباع بالعدد بلا وزن (طبالي، رولات، أكياس، مستلزمات) — لا يُطلب لها وزن.</span></div>
       <div class="field"><label>مستودع/فرع الصنف (لتمييز الجودات)</label><select id="it_wh" onchange="onItemWhPick()"></select>
         <span class="mini">اختر مستودعاً ليظهر هذا الصنف عند الشراء/البيع من ذلك المستودع فقط. «عام» = يظهر لكل المستودعات.</span></div>
@@ -2509,7 +2510,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-b';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-c';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -3707,7 +3708,7 @@ function buildLedger(){
   var lastCount=''; (deptCountLog()).forEach(function(x){ if(x&&x.when&&String(x.when)>lastCount) lastCount=String(x.when); });
   var histAll={}, histPost={};
   function addHist(h,i,u,c){ if(!h[i]) h[i]={u:0,c:0,mx:0}; h[i].u+=u; h[i].c+=c; if(u>=1){ var pu=c/u; if(pu>h[i].mx) h[i].mx=pu; } }
-  db.purchases.forEach(function(p){ (p.lines||[]).forEach(function(l){ var u=+l.units||0,c=+l.total||0; addHist(histAll,l.itemId,u,c); if(lastCount&&p.date>=lastCount) addHist(histPost,l.itemId,u,c); }); });
+  db.purchases.forEach(function(p){ (p.lines||[]).forEach(function(l){ if(itemNoStock(l.itemId)) return; var u=+l.units||0,c=+l.total||0; addHist(histAll,l.itemId,u,c); if(lastCount&&p.date>=lastCount) addHist(histPost,l.itemId,u,c); }); });
   db.openingStock.forEach(function(o){ var u=+o.units||0,c=+o.total||0; addHist(histAll,o.itemId,u,c); if(lastCount&&o.date>=lastCount) addHist(histPost,o.itemId,u,c); });
   function hpick(i){ var h=histPost[i]; return (h&&h.u>0)?h:histAll[i]; }
   function fbCost(i){ var h=hpick(i); return (h&&h.u>0)?h.c/h.u:0; }
@@ -3759,6 +3760,7 @@ function buildLedger(){
         inU:+r.units||0,outU:0,val:+r.total||0});
     } else if(e.t===1){
       (r.lines||[]).forEach(function(l){
+        if(itemNoStock(l.itemId)) return;   /* «تسوية/فاتورة مجمعة — بلا مخزون»: لا حركة مخزون */
         put(l.whId,l.itemId,+l.units||0,+l.total||0,(+l.units||0)*(+l.uw||0));
         moves.push({date:r.date,whId:l.whId,itemId:l.itemId,type:'شراء',ref:r.no||('#'+r.id),party:supName(r.supplierId),
           inU:+l.units||0,outU:0,val:+l.total||0});
@@ -3826,6 +3828,7 @@ function buildLedger(){
     } else if(e.t===4){
       var tot=0;
       (r.lines||[]).forEach(function(l,idx){
+        if(itemNoStock(l.itemId)){ cogsLine[r.id+'#'+idx]=0; return; }   /* بلا مخزون ولا تكلفة */
         var d=drawFor(l.whId,l.itemId,+l.units||0,'بيع',r.date,+l.uw||0,{k:'sale',id:r.id,idx:idx});
         cogsLine[r.id+'#'+idx]=d.cost; tot+=d.cost;
         /* حركة بيع لكل مستودع سُحب منه فعلاً (يتطابق دفتر الحركات مع الرصيد) */
@@ -7475,7 +7478,7 @@ function renderProdTab(){
 /* صافي مبيعات عميل/فرع خلال فترة (قبل الضريبة، بعد المرتجعات) — أساس احتساب النسبة */
 function clientNetSales(clientId,from,to){
   var inP=function(d){ return (!from||d>=from)&&(!to||d<=to); }, s=0;
-  db.sales.forEach(function(x){ if(x.clientId===clientId&&inP(x.date)) s+=+x.total||0; });
+  db.sales.forEach(function(x){ if(x.clientId===clientId&&inP(x.date)) s+=docRev(x); });
   (db.sreturns||[]).forEach(function(r){ if(r.clientId===clientId&&inP(r.date)) s-=+r.total||0; });
   return round2(s);
 }
@@ -7825,16 +7828,16 @@ function saveItem(){
   var n=val('it_name').trim(); if(!n){ toast('أدخل اسم الصنف'); return; }
   if(db.items.filter(function(i){return i.name===n&&i.id!==editId.it;}).length){ toast('اسم الصنف مستخدم'); return; }
   if(!val('it_unit')){ toast('اختر وحدة للصنف — أضف وحدة جديدة إن لم تكن موجودة'); return; }
-  var trk=val('it_bykg'), isKg=(trk==='1'), isSrv=(trk==='service');
-  var rec={name:n,unit:val('it_unit'),uw:isSrv?0:(fnum('it_uw')||1),min:fnum('it_min'),active:Number(val('it_active')),byKg:isKg?1:0,service:isSrv?1:0,whId:(+val('it_wh')||null)};
+  var trk=val('it_bykg'), isKg=(trk==='1'), isNoStk=(trk==='nostock'), isSrv=(trk==='service'||isNoStk);
+  var rec={name:n,unit:val('it_unit'),uw:isSrv?0:(fnum('it_uw')||1),min:fnum('it_min'),active:Number(val('it_active')),byKg:isKg?1:0,service:isSrv?1:0,noStock:isNoStk?1:0,whId:(+val('it_wh')||null)};
   var uRec=db.units.filter(function(x){return x.name===rec.unit;})[0];   /* الوزن الجديد يُضاف لقائمة أوزان الوحدة */
   if(uRec&&rec.uw>0&&uRec.weights.indexOf(rec.uw)<0){ uRec.weights.push(rec.uw); uRec.weights.sort(function(a,b){return a-b;}); }
   if(editId.it){ var it=byId(db.items,editId.it);
-    var trackChanged=((!!it.byKg)!==(!!rec.byKg))||((!!it.service)!==(!!rec.service));
+    var trackChanged=((!!it.byKg)!==(!!rec.byKg))||((!!it.service)!==(!!rec.service))||((!!it.noStock)!==(!!rec.noStock));
     if(trackChanged&&itemHasMoves(editId.it)){
       if(!confirm('⚠ هذا الصنف له حركات مسجّلة (شراء/بيع/رصيد…).\nتغيير طريقة تتبّعه (وحدة ↔ وزن) سيُفسِّر الحركات القديمة بشكل خاطئ — لأن «الكمية» تعني عدداً أو كيلو حسب الطريقة — فتختلّ الأرصدة والتكاليف السابقة.\n\nالأصحّ محاسبياً:\n• أنشئ صنفاً جديداً بطريقة التتبّع الصحيحة،\n• ثم انقل رصيده عبر «تحويل رصيد بين صنفين (وحدة↔وزن)» في شاشة المخزون.\n\nهل تريد المتابعة بتغيير التتبّع رغم ذلك؟')) return;
     }
-    it.name=rec.name; it.unit=rec.unit; it.uw=rec.uw; it.min=rec.min; it.active=rec.active; it.byKg=rec.byKg; it.service=rec.service; it.whId=rec.whId;
+    it.name=rec.name; it.unit=rec.unit; it.uw=rec.uw; it.min=rec.min; it.active=rec.active; it.byKg=rec.byKg; it.service=rec.service; it.noStock=rec.noStock; it.whId=rec.whId;
     log('edit','البيانات الأساسية','تعديل الصنف '+n+' — '+(rec.active?'نشط':'موقوف')+(rec.byKg?' — تتبّع بالكيلو':'')+(rec.service?' — خدمي بلا وزن':'')+(rec.whId?' — مستودع '+whName(rec.whId):'')); }
   else { rec.id=uid(); db.items.push(rec); log('add','البيانات الأساسية','إضافة صنف: '+n+' — وحدة '+rec.unit+' بوزن '+rec.uw+' كغ'); }
   cancelDoc('it'); commit('تم حفظ الصنف'); renderMaster();
@@ -7844,11 +7847,14 @@ function onItemWhPick(){   /* طريقة التتبّع صارت خاصية لل
 }
 /* إظهار/إخفاء حقل الوزن حسب نوع التتبّع — الأصناف الخدمية بلا وزن */
 function onItemTrackChange(){
-  var srv=val('it_bykg')==='service';
+  var srv=(val('it_bykg')==='service'||val('it_bykg')==='nostock');
   var f=document.getElementById('it_uw'), wrap=f?f.closest('.field'):null;
   if(wrap) wrap.style.display=srv?'none':'';
   if(srv) setVal('it_uw','');
 }
+/* إيراد المستند للتحليل والأرباح: يستثني أسطر «تسوية/فاتورة مجمعة — بلا مخزون» (تؤثر على الأرصدة والضريبة فقط) */
+function docRev(d){ var t=+d.total||0; if(!t||!(db.items||[]).some(function(i){ return i.noStock; })) return t; (d.lines||[]).forEach(function(l){ if(itemNoStock(l.itemId)) t-=(+l.total||0); }); return t; }
+function itemNoStock(id){ var it=byId(db.items,id); return !!(it&&it.noStock); }
 function itemService(id){ var it=byId(db.items,id); return !!(it&&it.service); }
 /* هل للصنف أي حركة مسجّلة؟ (لتحذير تغيير طريقة التتبّع) */
 function itemHasMoves(id){
@@ -7863,7 +7869,7 @@ function itemHasMoves(id){
 function editItem(id){ if(!guard('canEdit'))return; var i=byId(db.items,id); if(!i)return;
   editId.it=id; setVal('it_name',i.name); setVal('it_unit',i.unit); refreshUW('it');
   setVal('it_uw',i.uw); setVal('it_min',i.min||0);
-  setVal('it_active',String(i.active===0?0:1)); setVal('it_bykg',i.service?'service':String(i.byKg?1:0)); setVal('it_wh',i.whId||'');
+  setVal('it_active',String(i.active===0?0:1)); setVal('it_bykg',i.noStock?'nostock':(i.service?'service':String(i.byKg?1:0))); setVal('it_wh',i.whId||'');
   onItemTrackChange();
   document.getElementById('it_editing').textContent='وضع التعديل'; showTab('master'); }
 function toggleItemActive(id){
@@ -8106,8 +8112,8 @@ function pnl(from,to){
   db.clients.forEach(function(c){ res[c.id]={rev:0,ret:0,disc:0,cogs:0,waste:0,direct:0,shared:0,sharedEx:0,excludedAmt:0,weight:0}; });
   db.sales.forEach(function(s){
     if(!inP(s.date)||!res[s.clientId]) return;
-    res[s.clientId].rev+=+s.total||0;
-    (s.lines||[]).forEach(function(l,i){ res[s.clientId].cogs+=L.cogsLine[s.id+'#'+i]||0;
+    res[s.clientId].rev+=docRev(s);
+    (s.lines||[]).forEach(function(l,i){ if(itemNoStock(l.itemId)) return; res[s.clientId].cogs+=L.cogsLine[s.id+'#'+i]||0;
       res[s.clientId].weight+=(+l.units||0)*(+l.uw||0); });
   });
   /* الخصومات المتفق عليها (توالف/خصم) — تُخصم من صافي الإيراد كإيراد سالب */
@@ -9539,7 +9545,7 @@ function invValueCalc(from,to){
   var opening=from?ivSumStockVal(stockAsOf(ivAddDays(from,-1))):0;
   var closing=ivSumStockVal(stockAsOf(to));
   var purch=0,addv=0,cogs=0,pret=0,sret=0,wst=0,prodAdd=0,convN=0;
-  db.purchases.forEach(function(p){ if(inP(p.date)) (p.lines||[]).forEach(function(l){ purch+=(+l.total||0); }); });   /* ما دخل المخزون فعلاً = مجموع الأسطر (قبل الضريبة) */
+  db.purchases.forEach(function(p){ if(inP(p.date)) (p.lines||[]).forEach(function(l){ if(itemNoStock(l.itemId)) return; purch+=(+l.total||0); }); });   /* ما دخل المخزون فعلاً = مجموع الأسطر (قبل الضريبة) */
   db.openingStock.forEach(function(o){ if(inP(o.date)) addv+=(+o.total||0); });
   db.sales.forEach(function(s){ if(inP(s.date)) cogs+=(L.cogsDoc[s.id]||0); });
   (db.preturns||[]).forEach(function(r){ if(inP(r.date)) pret+=(L.prCost[r.id]||0); });
@@ -10591,10 +10597,10 @@ function renderDash(){
   db.purchases.forEach(function(p){ if(inRg(p.date)){ purch+=p.total; wt+=p.weight||0; } });
   /* مقارنة بالفترة السابقة المماثلة (نفس عدد الأيام مباشرةً قبل بداية الفترة) */
   var R0=rg(), prv=null, curS=0, curN=0, sDays={};
-  db.sales.forEach(function(s){ if(inRg(s.date)){ curS+=+s.total||0; curN++; sDays[s.date]=1; } });
+  db.sales.forEach(function(s){ if(inRg(s.date)){ curS+=docRev(s); curN++; sDays[s.date]=1; } });
   if(R0.from&&R0.to&&R0.to>=R0.from){ var nd=Math.round((new Date(R0.to)-new Date(R0.from))/86400000)+1, pTo=ivAddDays(R0.from,-1), pFrom=ivAddDays(pTo,-(nd-1));
     prv={s:0,p:0,from:pFrom,to:pTo};
-    db.sales.forEach(function(s){ if(s.date>=pFrom&&s.date<=pTo) prv.s+=+s.total||0; });
+    db.sales.forEach(function(s){ if(s.date>=pFrom&&s.date<=pTo) prv.s+=docRev(s); });
     db.purchases.forEach(function(p){ if(p.date>=pFrom&&p.date<=pTo) prv.p+=+p.total||0; }); }
   var dlt=function(cur,old,goodUp){ if(!prv) return ''; var d=deltaPct(old,cur); if(!d) return '<span class="kd flat">لا مقارنة</span>';
     var good=(d.dir==='up')===(goodUp!==false); return '<span class="kd '+(goodUp===null?'flat':(good?'up':'down'))+'" title="مقارنة بالفترة '+prv.from+' ← '+prv.to+'">'+d.txt+' عن السابقة</span>'; };
@@ -10662,7 +10668,7 @@ function renderDashCharts(pnlRows,pay,rec){
     if(ld>0 && ld<daysInYM(maxYM)){ isPartial=true; cutD=ld; } }
   var inWin=function(ds){ return !isPartial || ((+((ds||'').slice(8,10))||0)<=cutD); };
   var M={}; function mk(d){ var k=(d||'').slice(0,7); if(!k) return null; if(!M[k]) M[k]={s:0,p:0,c:0}; return M[k]; }
-  db.sales.forEach(function(s){ if(!inWin(s.date)) return; var m=mk(s.date); if(!m) return; m.s+=+s.total||0;
+  db.sales.forEach(function(s){ if(!inWin(s.date)) return; var m=mk(s.date); if(!m) return; m.s+=docRev(s);
     (s.lines||[]).forEach(function(l,i){ m.c+=L.cogsLine[s.id+'#'+i]||0; }); });
   db.purchases.forEach(function(p){ if(!inWin(p.date)) return; var m=mk(p.date); if(m) m.p+=+p.total||0; });
   var months=Object.keys(M).sort().slice(-8), seeProfit=canSeeProfit();
@@ -10719,7 +10725,7 @@ function renderDashCharts(pnlRows,pay,rec){
     db.sales.forEach(function(s){ var ym=(s.date||'').slice(0,7); if(ym!==curYM&&ym!==prevYM) return; if(isPartial&&!inWin(s.date)) return;
       var cid=s.clientId; if(anyBranch && !isBranch(cid)) return;
       if(!bmap[cid]) bmap[cid]={cur:0,prev:0};
-      if(ym===curYM) bmap[cid].cur+=+s.total||0; else bmap[cid].prev+=+s.total||0; });
+      if(ym===curYM) bmap[cid].cur+=docRev(s); else bmap[cid].prev+=docRev(s); });
     var bk=Object.keys(bmap).filter(function(k){ return Math.abs(bmap[k].cur)>0.009||Math.abs(bmap[k].prev)>0.009; }).sort(function(a,b){ return bmap[b].cur-bmap[a].cur; });
     if(bk.length){
       var tc=0,tp=0; bk.forEach(function(k){ tc+=bmap[k].cur; tp+=bmap[k].prev; });
@@ -10739,7 +10745,7 @@ function renderDashCharts(pnlRows,pay,rec){
   if(R.from&&R.to&&R.to>=R.from){
     var days=[], dd=R.from; for(var gi=0; dd<=R.to&&gi<62; gi++, dd=ivAddDays(dd,1)) days.push(dd);
     if(dd>R.to){ var DS={}, DP={}; days.forEach(function(x){ DS[x]=0; DP[x]=0; });
-      db.sales.forEach(function(s){ if(DS[s.date]!=null) DS[s.date]+=+s.total||0; });
+      db.sales.forEach(function(s){ if(DS[s.date]!=null) DS[s.date]+=docRev(s); });
       db.purchases.forEach(function(p){ if(DP[p.date]!=null) DP[p.date]+=+p.total||0; });
       var sv=days.map(function(x){ return DS[x]; }), bi2=0, act=0, sum=0, zero=0;
       sv.forEach(function(v,i){ if(v>sv[bi2]) bi2=i; if(v>0.0001){ act++; sum+=v; } else zero++; });
@@ -10750,7 +10756,7 @@ function renderDashCharts(pnlRows,pay,rec){
   }
   /* 6) المبيعات حسب أيام الأسبوع · 7) حصة العملاء · 8) أعلى الأصناف مبيعاً */
   var W7=[0,0,0,0,0,0,0], byCl={}, byIt={};
-  db.sales.forEach(function(s){ if(!inRg(s.date)) return; var t=+s.total||0, dt=parseDate(s.date)||new Date(s.date);
+  db.sales.forEach(function(s){ if(!inRg(s.date)) return; var t=docRev(s), dt=parseDate(s.date)||new Date(s.date);
     if(!isNaN(dt)) W7[dt.getUTCDay()]+=t; var cn=clientName(s.clientId); byCl[cn]=(byCl[cn]||0)+t;
     (s.lines||[]).forEach(function(l){ var n=itemName(l.itemId); byIt[n]=(byIt[n]||0)+(+l.total||0); }); });
   wk=barChart('المبيعات حسب أيام الأسبوع','إجمالي مبيعات كل يوم من أيام الأسبوع خلال الفترة',REG_WD,[{name:'المبيعات',color:CHART_COLORS[2],vals:W7}]);
