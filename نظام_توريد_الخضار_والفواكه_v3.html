@@ -809,6 +809,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 .tt-accb.no{border-color:#e0a84a;color:#8a4b00}.tt-accb.yes{border-color:#1f7a45;color:#1f7a45}.tt-accb.on{color:#fff;background:#334155;border-color:#334155}.tt-accb.no.on{background:#d9822b;border-color:#d9822b}.tt-accb.yes.on{background:#1f7a45;border-color:#1f7a45}.tt-accb.on b{background:rgba(255,255,255,.25);color:#fff}
 .tt-accp{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:800;white-space:nowrap}.tt-accp.yes{background:#1f7a45;color:#fff}.tt-accp.no{background:#fff7e8;color:#9a5b00;border:1.5px dashed #e0a84a}
 .tt-tb tr.tt-acc-y td:first-child{box-shadow:inset -4px 0 0 #1f7a45}.tt-tb tr.tt-acc-n td:first-child{box-shadow:inset -4px 0 0 #e0a84a}.tt-tb tr.tt-acc-y{background:#f6fbf8}
+.gs-r:hover,.gs-r.on{background:#eaf4ee}
 .tt-qno{width:120px;max-width:100%;height:34px;direction:ltr;text-align:center;font-size:15px;border:1.5px dashed #9bb3cf;border-radius:8px;background:#fbfdff}.tt-qno:focus{border-style:solid;border-color:#1d4f91;background:#fff;outline:0;box-shadow:0 0 0 3px rgba(29,79,145,.15)}.tt-hint{margin:6px 0}
 .tt-no{display:inline-block;direction:ltr;font-size:15px;color:#1e3a5f;background:#eef3fa;border-radius:8px;padding:2px 10px;letter-spacing:.3px}
 .late-line{margin:0;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:5px 9px}.late-top{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.late-k{font-size:13px}.late-n{background:#fff4e0;color:#8a4b00;border:1px solid #f5c26b;border-radius:999px;padding:0 8px;font-size:12.5px;font-weight:700}.late-n b{font-size:15px}.late-days{margin-top:3px;font-size:12.5px;line-height:1.7}.late-mon{background:#f3f6f9;border-radius:7px;padding:1px 7px}.late-mon b{font-size:13.5px;color:#1e3a5f}.late-line .ack-btn{padding:1px 8px!important;font-size:11.5px!important;margin-inline-start:auto}.sa-sum{font-weight:600;font-size:12px;opacity:.8;margin-inline-start:6px}.sa-tg{margin-inline-start:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:1px 10px;font-size:12px;cursor:pointer}.sa-fold .sa-body{display:none}.sa-fold{padding:8px 13px}.staff-alert .staff-alert-t:first-child{font-size:12.5px;margin-bottom:2px}
@@ -947,6 +948,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
     <button class="btn-ghost" onclick="showTab('settings');document.getElementById('logoFile').scrollIntoView({block:'center'})">الشعار</button>
     <a class="btn-ghost hidden" id="platformBtn" href="platform.html" style="text-decoration:none;display:inline-flex;align-items:center" title="منصة الأعمال المتكاملة — أداة مستقلة لا تقرأ ولا تعدّل بيانات التوريد">📊 منصة الأعمال</a>
     <a class="btn-ghost hidden" id="fleetBtn" href="fleet.html" style="text-decoration:none;display:inline-flex;align-items:center" title="نظام نقل السيارات — بنفس حسابك، وبياناته مستقلة عن بيانات التوريد (رابطه الخارجي: /fleet)">🚚 نقل السيارات</a>
+    <button class="btn-ghost" onclick="gsOpen()" title="بحث شامل في الجهات والفواتير والسداد (Ctrl+K)">🔎 بحث</button>
     <button class="btn-ghost" onclick="window.print()">طباعة</button>
     <button class="btn-ghost" onclick="myPwOpen()" title="تغيير كلمة مرور حسابك">🔑 كلمة المرور</button>
     <button class="btn-ghost" onclick="doLogout()">خروج</button>
@@ -955,6 +957,15 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 
 
 <div id="buildWarn" class="no-print" style="display:none"></div>
+<div id="gsModal" class="no-print" style="display:none;position:fixed;inset:0;z-index:490;background:rgba(15,26,20,.55);align-items:flex-start;justify-content:center;padding:6vh 12px" onclick="if(event.target===this)gsClose()">
+  <div style="background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+    <div style="padding:12px 14px;border-bottom:1px solid #e5e7eb;display:flex;gap:8px;align-items:center">
+      <input id="gsIn" type="search" autocomplete="off" placeholder="🔎 ابحث باسم مورد/عميل أو رقم فاتورة أو ملاحظة…" style="flex:1;font-size:15px" oninput="gsRun()" onkeydown="gsKey(event)">
+      <button class="btn-sm" onclick="gsClose()">إغلاق (Esc)</button></div>
+    <div id="gsOut" style="overflow:auto;padding:6px 10px 12px"></div>
+    <div class="mini" style="padding:6px 14px;border-top:1px solid #eef0f2;color:#6b7a72">Enter يفتح أول نتيجة · ↓↑ للتنقل · Ctrl+K للفتح من أي شاشة · Ctrl+S يحفظ الفاتورة المفتوحة</div>
+  </div>
+</div>
 <div id="staleModal" class="no-print" style="display:none;position:fixed;inset:0;z-index:480;background:rgba(15,26,20,.55);align-items:flex-start;justify-content:center;padding:64px 16px 16px" onclick="if(event.target===this)closeStaleModal()">
   <div class="stale-card">
     <div class="stale-hd"><span>⚠️ أجهزة بحاجة إلى تحديث النظام</span><button class="stale-x" onclick="closeStaleModal()" title="إغلاق">✕</button></div>
@@ -2498,7 +2509,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-a';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-b';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -4067,6 +4078,9 @@ function onPickItem(p){
   setVal(p+'_uw',it.byKg?'':it.uw);   /* الأصناف بالكيلو: وزن الصندوق يُدخَل يدوياً (إلزامي) لأنه متغيّر */
   if(p==='pl'||p==='sl') applyItemTracking(p,it);
   if(p==='sl') showAvail();
+  if(p==='pl'||p==='sl'){ try{ var _lp=lastPriceFor(p,it.id), _pe=document.getElementById(p+'_price');
+    if(_lp&&_pe&&!(+_pe.value>0)&&(_lp.eb||'unit')===(val(p+'_basis')||'unit')){ _pe.value=_lp.pr; _pe.title='آخر سعر '+(_lp.same?'لنفس الجهة':'للصنف')+' بتاريخ '+_lp.date+' — عدّله إن تغيّر'; _pe.style.background='#fffbe6';
+      _pe.addEventListener('input',function(){ _pe.style.background=''; },{once:true}); } }catch(_e){} }
   calcLine(p);
   /* لا نُركّز الكمية هنا: تغيير قائمة الأصناف بالأسهم يُطلق change فيَخطف التركيز.
      الانتقال إلى الكمية يتم بمفتاح Enter عبر itemKey (انظر أدناه). */
@@ -7679,6 +7693,59 @@ function editSupplier(id){ if(!guard('canEdit'))return; var s=byId(db.suppliers,
   editId.sup=id; setVal('sup_name',s.name); setVal('sup_phone',s.phone); setVal('sup_note',s.note);
   setVal('sup_opening',s.opening||0); setVal('sup_openDate',s.openingDate||''); setVal('sup_group',s.groupId||'');
   document.getElementById('sup_editing').textContent='وضع التعديل'; showTab('master'); }
+/* ===== بحث شامل (Ctrl+K) + اختصار الحفظ (Ctrl+S) ===== */
+function gsN(x){ return String(x==null?'':x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660;}).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064B-\u0652\u0640]/g,'').toLowerCase(); }
+function gsOpen(){ if(!ME) return; var m=document.getElementById('gsModal'); if(!m) return; m.style.display='flex'; var i=document.getElementById('gsIn'); i.value=''; gsRun(); setTimeout(function(){ i.focus(); },30); }
+function gsClose(){ var m=document.getElementById('gsModal'); if(m) m.style.display='none'; }
+function gsOpenNow(){ var m=document.getElementById('gsModal'); return !!(m&&m.style.display!=='none'); }
+function gsKey(e){ var out=document.getElementById('gsOut'), rows=[].slice.call(out.querySelectorAll('.gs-r')), cur=out.querySelector('.gs-r.on'), i=rows.indexOf(cur);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!rows.length) return; if(cur) cur.classList.remove('on'); i=e.key==='ArrowDown'?Math.min(rows.length-1,i+1):Math.max(0,i<0?0:i-1); rows[i].classList.add('on'); rows[i].scrollIntoView({block:'nearest'}); }
+  else if(e.key==='Enter'){ e.preventDefault(); var t=cur||rows[0]; if(t) t.click(); } }
+function gsGo(kind,id){
+  gsClose();
+  try{
+    if(kind==='sup'||kind==='cl'){ showTab('accounts'); showLedger(kind==='sup'?'supplier':'client',id); }
+    else if(kind==='p'){ showTab('purchases'); if(can('canEdit')) editDoc('p',id); }
+    else if(kind==='s'){ showTab('sales'); if(can('canEdit')) editDoc('s',id); }
+    else if(kind==='pay'){ showTab('accounts'); if(can('canEdit')) editPayment(id); }
+  }catch(e){ toast('تعذّر فتح النتيجة'); }
+}
+function gsRun(){
+  var out=document.getElementById('gsOut'); if(!out) return; var q=gsN(val('gsIn')).trim();
+  if(q.length<1){ out.innerHTML='<div class="mini" style="padding:14px;text-align:center;color:#6b7a72">اكتب اسم جهة أو رقم فاتورة أو جزءاً من الملاحظة.</div>'; return; }
+  var H='', LIM=8, has=function(){ for(var i=0;i<arguments.length;i++) if(gsN(arguments[i]).indexOf(q)>-1) return true; return false; };
+  var grp=function(title,rows){ if(!rows.length) return ''; return '<div class="mini" style="margin:10px 4px 4px;font-weight:700;color:#41556b">'+title+' <span style="font-weight:400">('+rows.length+(rows.length>=LIM?'+':'')+')</span></div>'+rows.join(''); };
+  var row=function(kind,id,main,sub,amt){ return '<div class="gs-r" onclick="gsGo(\''+kind+'\','+(+id)+')" style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer"><span><b>'+esc(main)+'</b> <span class="mini" style="color:#6b7a72">'+esc(sub||'')+'</span></span><span class="mini">'+esc(amt||'')+'</span></div>'; };
+  var seeBal=canSeeBalances();
+  if(seeBal){
+    H+=grp('🚚 الموردين',db.suppliers.filter(function(x){ return has(x.name); }).slice(0,LIM).map(function(x){ return row('sup',x.id,x.name,'كشف الحساب'); }));
+    H+=grp('👥 العملاء',db.clients.filter(function(x){ return has(x.name); }).slice(0,LIM).map(function(x){ return row('cl',x.id,x.name,'كشف الحساب'); }));
+  }
+  if(can('purchases')) H+=grp('🧾 فواتير الشراء',db.purchases.filter(function(d){ return canSeeRec(d)&&has(d.no,supName(d.supplierId),d.note); }).sort(function(a,b){ return a.date<b.date?1:-1; }).slice(0,LIM).map(function(d){ return row('p',d.id,(d.no||'#'+d.id)+' — '+supName(d.supplierId),d.date,num(docGrand(d))); }));
+  if(can('sales')) H+=grp('🧾 فواتير البيع',db.sales.filter(function(d){ return canSeeRec(d)&&has(d.no,clientName(d.clientId),d.note); }).sort(function(a,b){ return a.date<b.date?1:-1; }).slice(0,LIM).map(function(d){ return row('s',d.id,(d.no||'#'+d.id)+' — '+clientName(d.clientId),d.date,num(docGrand(d))); }));
+  if(can('accounts')) H+=grp('💵 السداد والتحصيل',db.payments.filter(function(d){ return has(d.note,d.type==='supplier'?supName(d.partyId):clientName(d.partyId)); }).sort(function(a,b){ return a.date<b.date?1:-1; }).slice(0,LIM).map(function(d){ return row('pay',d.id,(d.type==='supplier'?'سداد لـ ':'تحصيل من ')+(d.type==='supplier'?supName(d.partyId):clientName(d.partyId)),d.date+(d.note?' — '+d.note:''),num(d.amount)); }));
+  out.innerHTML=H||'<div class="mini" style="padding:14px;text-align:center;color:#6b7a72">لا نتائج مطابقة.</div>';
+  var f=out.querySelector('.gs-r'); if(f) f.classList.add('on');
+}
+/* آخر سعر للصنف: لنفس الجهة أولاً ثم الأحدث تاريخاً — يُقترح تلقائياً عند اختيار الصنف في الفاتورة */
+function lastPriceFor(p,itemId){
+  var buy=(p==='pl'), arr=buy?db.purchases:db.sales, pf=buy?'supplierId':'clientId', party=+val(buy?'p_supplier':'s_client')||0, best=null;
+  (arr||[]).forEach(function(d){ (d.lines||[]).forEach(function(l){ if(+l.itemId!==+itemId) return;
+    var c={same:(+d[pf]===party),date:d.date||'',pr:(l.ep!=null?+l.ep:+l.price)||0,eb:l.eb||l.basis||'unit'};
+    if(!(c.pr>0)) return;
+    if(!best||(c.same&&!best.same)||(c.same===best.same&&c.date>=best.date)) best=c; }); });
+  return best;
+}
+document.addEventListener('keydown',function(e){
+  if(typeof ME==='undefined'||!ME) return;
+  if(e.key==='Escape'&&gsOpenNow()){ gsClose(); return; }
+  if(!(e.ctrlKey||e.metaKey)||e.altKey) return;
+  var k=String(e.key).toLowerCase();
+  if(k==='k'){ e.preventDefault(); if(gsOpenNow()) gsClose(); else gsOpen(); return; }
+  if(k==='s'){ var pn=document.querySelector('.panel.active'); if(!pn||gsOpenNow()) return;
+    var f={purchases:'savePurchase',sales:'saveSale',returns:'saveReturn',expenses:'saveExpense',accounts:'savePayment'}[pn.id];
+    if(f&&typeof window[f]==='function'){ e.preventDefault(); try{ window[f](); }catch(err){ toast('تعذّر الحفظ'); } } }
+});
 /* هل للجهة أي أثر محاسبي؟ فواتير/مرتجعات/سداد/خصومات/قيود/رصيد افتتاحي/مصروفات — يمنع ترك سجلات يتيمة خارج الأرصدة */
 function partyUsage(type,id){
   var n=function(a,f){ return (a||[]).some(f); }, s=(type==='supplier'), o=byId(s?db.suppliers:db.clients,id)||{};
