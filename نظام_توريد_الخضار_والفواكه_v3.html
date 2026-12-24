@@ -2510,7 +2510,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-c';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-d';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -9891,15 +9891,46 @@ function vatNetCalc(from,to){
   (db.preturns||[]).forEach(function(r){ if(inP(r.date)) i-=docVat(r); });
   return {out:round2(o),inn:round2(i),net:round2(o-i)};
 }
+var _vatMo=false;
+function vatQuick(k){
+  var t=today(), d=parseDate(t)||new Date(), y=d.getFullYear(), m=d.getMonth(), iso=function(x){ return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2); };
+  if(k==='all'){ _vatFrom=''; _vatTo=''; }
+  else if(k==='m'){ _vatFrom=iso(new Date(y,m,1)); _vatTo=iso(new Date(y,m+1,0)); }
+  else if(k==='pm'){ _vatFrom=iso(new Date(y,m-1,1)); _vatTo=iso(new Date(y,m,0)); }
+  else if(k==='q'){ var q=Math.floor(m/3)*3; _vatFrom=iso(new Date(y,q,1)); _vatTo=iso(new Date(y,q+3,0)); }
+  else if(k==='y'){ _vatFrom=y+'-01-01'; _vatTo=y+'-12-31'; }
+  renderVatBox();
+}
+/* تفصيل شهري لصافي الضريبة داخل الفترة المختارة — يستعمل vatNetCalc نفسها لكل شهر (بلا صيغة جديدة) */
+function vatMonthRows(from,to){
+  var ms={}; var add=function(d){ if(d&&(!from||d>=from)&&(!to||d<=to)) ms[d.slice(0,7)]=1; };
+  db.sales.forEach(function(x){ add(x.date); }); db.purchases.forEach(function(x){ add(x.date); });
+  (db.sreturns||[]).forEach(function(x){ add(x.date); }); (db.preturns||[]).forEach(function(x){ add(x.date); }); (db.discounts||[]).forEach(function(x){ if(+x.vat) add(x.date); });
+  var cum=0;
+  return Object.keys(ms).sort().map(function(k){
+    var f=k+'-01', l=k+'-31', r=vatNetCalc(from&&from>f?from:f, to&&to<l?to:l); cum=round2(cum+r.net); return {m:k,out:r.out,inn:r.inn,net:r.net,cum:cum}; });
+}
 function renderVatBox(){
   var b=document.getElementById('vatBox'); if(!b) return;
   var v=vatNetCalc(_vatFrom,_vatTo), any=Math.abs(v.out)+Math.abs(v.inn)>0.009;
   if(!any&&!_vatFrom&&!_vatTo){ b.innerHTML=''; return; }
-  b.innerHTML='<div class="stmt-bar"><div class="stmt-t">🧾 صافي ضريبة القيمة المضافة <span class="mini">ضريبة المبيعات − ضريبة المشتريات (بعد المرتجعات والخصومات)</span></div>'
+  var due=v.net>0.009, cr=v.net<-0.009;
+  var tile=function(l,val,c,sub){ return '<div style="flex:1;min-width:150px;background:#fff;border:1px solid #d5e5db;border-radius:10px;padding:8px 10px"><div class="mini">'+l+'</div><div style="font-size:19px;font-weight:800;color:'+c+'">'+money(val)+'</div>'+(sub?'<div class="mini">'+sub+'</div>':'')+'</div>'; };
+  var qb=function(k,l){ return '<button type="button" class="btn-sm" onclick="vatQuick(\''+k+'\')">'+l+'</button>'; };
+  var h='<div class="stmt-bar"><div class="stmt-t">🧾 صافي ضريبة القيمة المضافة <span class="mini">ضريبة المبيعات − ضريبة المشتريات (بعد المرتجعات والخصومات)</span></div>'
    +'<div class="stmt-row"><label>من <input type="date" value="'+esc(_vatFrom)+'" onchange="_vatFrom=this.value;renderVatBox()"></label><label>إلى <input type="date" value="'+esc(_vatTo)+'" onchange="_vatTo=this.value;renderVatBox()"></label>'
-   +'<button type="button" class="btn-sm" onclick="_vatFrom=\'\';_vatTo=\'\';renderVatBox()">كل الفترة</button>'
-   +'<span>ضريبة المبيعات: <b>'+money(v.out)+'</b></span><span>ضريبة المشتريات: <b>'+money(v.inn)+'</b></span>'
-   +'<span>الصافي: <b class="'+(v.net>0.009?'neg':'pos')+'">'+money(Math.abs(v.net))+'</b> '+(v.net>0.009?'(مستحق للسداد)':v.net<-0.009?'(رصيد لصالحك)':'')+'</span></div></div>';
+   +qb('all','منذ البداية')+qb('m','هذا الشهر')+qb('pm','الشهر الماضي')+qb('q','هذا الربع')+qb('y','هذه السنة')+'</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
+   +tile('ضريبة المبيعات (مخرجات)',v.out,'#1f6b45','التي حصّلتها أو ستحصّلها من العملاء')
+   +tile('ضريبة المشتريات (مدخلات)',v.inn,'#0e7490','القابلة للخصم من الموردين')
+   +tile(due?'صافي مستحق للسداد':(cr?'رصيد ضريبي لصالحك':'الصافي'),Math.abs(v.net),due?'#b3261e':'#1f7a45',due?'المبيعات أكبر من المشتريات':(cr?'المشتريات أكبر من المبيعات — يُرحَّل/يُسترد':''))
+   +'</div>'
+   +'<div style="margin-top:6px"><button type="button" class="btn-sm" onclick="_vatMo=!_vatMo;renderVatBox()">'+(_vatMo?'▲ إخفاء التفصيل الشهري':'▼ التفصيل الشهري')+'</button></div>';
+  if(_vatMo){ var R=vatMonthRows(_vatFrom,_vatTo);
+    h+='<div class="table-scroll" style="margin-top:6px"><table><thead><tr><th>الشهر</th><th>ضريبة المبيعات</th><th>ضريبة المشتريات</th><th>الصافي</th><th>التراكمي</th></tr></thead><tbody>'
+      +R.map(function(r){ return '<tr><td class="name">'+esc(r.m)+'</td><td>'+money(r.out)+'</td><td>'+money(r.inn)+'</td><td class="'+(r.net>0.009?'neg':'pos')+'">'+money(r.net)+'</td><td class="'+(r.cum>0.009?'neg':'pos')+'">'+money(r.cum)+'</td></tr>'; }).join('')
+      +'</tbody></table></div><div class="mini">الصافي موجب = مستحق للسداد · سالب = رصيد لصالحك.</div>'; }
+  b.innerHTML=h+'</div>';
 }
 function partyStatementRows(type,id){
   var rows=[];
