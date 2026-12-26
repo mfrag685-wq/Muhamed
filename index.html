@@ -2510,7 +2510,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-d';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-e';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -7697,6 +7697,33 @@ function editSupplier(id){ if(!guard('canEdit'))return; var s=byId(db.suppliers,
   setVal('sup_opening',s.opening||0); setVal('sup_openDate',s.openingDate||''); setVal('sup_group',s.groupId||'');
   document.getElementById('sup_editing').textContent='وضع التعديل'; showTab('master'); }
 /* ===== بحث شامل (Ctrl+K) + اختصار الحفظ (Ctrl+S) ===== */
+/* ===== إصلاح كتابة التاريخ يدوياً =====
+   المتصفح يُطلق change مع كل رقم يُكتب (التاريخ يصير صالحاً فوراً) فيُعاد رسم الشاشة ويضيع المؤشر ⇒ يُقبل أول رقم فقط.
+   الحل: التقاط change أثناء الكتابة بالكيبورد وتأجيله حتى يتوقف المستخدم أو يغادر الحقل أو يضغط Enter. اختيار التاريخ من التقويم لا يتأخر. */
+(function(){
+  var lastKey=new WeakMap(), timers=new WeakMap(), flushing=false;
+  function isDate(t){ return t&&t.tagName==='INPUT'&&t.type==='date'; }
+  function flush(el){
+    var tm=timers.get(el); if(tm){ clearTimeout(tm); timers.delete(el); }
+    if(!el.__pendChange) return; el.__pendChange=false;
+    flushing=true; try{ el.dispatchEvent(new Event('change',{bubbles:true})); }finally{ flushing=false; }
+  }
+  document.addEventListener('keydown',function(e){
+    if(!isDate(e.target)) return;
+    if(e.key==='Enter'){ flush(e.target); return; }
+    if(e.key==='Tab'||e.key==='Escape') return;
+    lastKey.set(e.target,Date.now());
+  },true);
+  document.addEventListener('change',function(e){
+    var el=e.target; if(!isDate(el)||flushing) return;
+    var t=lastKey.get(el);
+    if(!(t&&Date.now()-t<1500&&document.activeElement===el)) return;   /* اختيار من التقويم أو تغيير برمجي: يمرّ فوراً */
+    e.stopImmediatePropagation(); el.__pendChange=true;
+    var old=timers.get(el); if(old) clearTimeout(old);
+    timers.set(el,setTimeout(function(){ flush(el); },1800));
+  },true);
+  document.addEventListener('focusout',function(e){ if(isDate(e.target)) flush(e.target); },true);
+})();
 function gsN(x){ return String(x==null?'':x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660;}).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064B-\u0652\u0640]/g,'').toLowerCase(); }
 function gsOpen(){ if(!ME) return; var m=document.getElementById('gsModal'); if(!m) return; m.style.display='flex'; var i=document.getElementById('gsIn'); i.value=''; gsRun(); setTimeout(function(){ i.focus(); },30); }
 function gsClose(){ var m=document.getElementById('gsModal'); if(m) m.style.display='none'; }
