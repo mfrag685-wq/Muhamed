@@ -2510,7 +2510,7 @@ td.cash-in{color:#1f6b45;font-weight:700}td.cash-out{color:#b42318;font-weight:7
 /* التقاط نسخة أصلية نظيفة من الصفحة بأكملها (HTML+CSS+JS) فور بدء التنفيذ،
    قبل أي تعديل من الواجهة، لاستخدامها لاحقاً في تصدير نسخة مستقلة لكل مستخدم */
 var PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-e';
+var AUTHOR='محمد فرج', AUTHOR_EN='Mohamed Farag', AUTHOR_PHONE='00966559486547', AUTHOR_PHONE_INTL='+966559486547', APP_VERSION='3.0', APP_BUILD='2026-12-24-f';
 /* شبكة أمان: أي خطأ غير متوقع يظهر كرسالة واضحة بدل شاشة فارغة */
 window.onerror=function(msg,src,line){
   /* أخطاء سباق عرض غير مؤذية (إعادة رسم أثناء مغادرة خانة) — لا تُعرض كعطل ولا توقف النظام */
@@ -4644,7 +4644,7 @@ function renderTaxTrack(){
           +'<td>'+(st==='wait'?'<span class="pill '+(dd>=7?'pill-bad':'pill-warn')+'">⏳ لم تصل</span>':'<span class="pill pill-ok" title="'+esc((r.tax&&r.tax.at)||'')+'">✅ وصلت</span>')+'</td>'
           +'<td>'+(r.acc?'<span class="tt-accp yes" title="سُجّلت بنظام الحسابات '+esc(r.acc.at||'')+(r.acc.by?' — '+esc(r.acc.by):'')+'">📒 مسجّلة</span>':'<span class="tt-accp no">⚠ لم تُسجَّل</span>')+'</td>'
           +'<td class="tt-act">'+(qbCanEdit(r)?'<button class="btn-sm" onclick="qbEdit('+r.id+')" title="تعديل في شاشة الإدخال">✏️ تعديل</button> ':'')
-          +(!can('taxRecv')?'':(st==='wait'?'<button class="btn-sm btn-alt" onclick="ttConfirmOpen('+r.id+')" title="تأكيد الوصول مع الرقم والأسعار — ثم الفاتورة التالية">✔ وصلت</button>':'<button class="btn-sm" onclick="ttMarkWait('+r.id+')" title="إرجاع إلى المنتظر">↺</button>'))
+          +(!can('taxRecv')?'':((st==='wait'&&np&&ttHasPriced(r)?'<button class="btn-sm btn-alt" onclick="ttPartGot('+r.id+')" title="تأكيد وصول الأصناف المسعّرة فقط — وتبقى الأصناف بلا سعر معلّقة">✔ وصل المسعّر</button> ':'')+(st==='wait'?'<button class="btn-sm btn-alt" onclick="ttConfirmOpen('+r.id+')" title="تأكيد الوصول مع الرقم والأسعار — ثم الفاتورة التالية">✔ وصلت</button>':'<button class="btn-sm" onclick="ttMarkWait('+r.id+')" title="إرجاع إلى المنتظر">↺</button>')))
           +(!can('taxAcc')?'':(r.acc?'<button class="btn-sm" onclick="ttMarkAcc('+r.id+')" title="إلغاء تأشير التسجيل بنظام الحسابات">↩ 📒</button>':'<button class="btn-sm btn-alt" style="border-color:#1d4f91;color:#1d4f91" onclick="ttMarkAcc('+r.id+')" title="تأشير أن الفاتورة سُجّلت في نظام الحسابات">📒 سُجّلت بالحسابات</button>'))
           +((can('canEdit')||can('taxRecv')||can('taxView')||can('taxPrice')||can('taxAcc'))?' <button class="btn-sm" onclick="ttConfirmOpen('+r.id+',1)" title="عرض الفاتورة ومراجعة أسعارها'+((can('taxPrice')||can('canEdit'))?' وتعديلها':'')+' هنا دون مغادرة الشاشة">'+((can('taxPrice')||can('canEdit'))?'فتح / تعديل':'مراجعة')+'</button>':'')+'</td></tr>'; });
     });
@@ -4729,6 +4729,38 @@ function ttFilterRows(q){ var w=arN(q);
 function ttSetAcc(f){ _ttAcc=f; try{ localStorage.setItem('tt_acc_f',f); }catch(e){} renderTaxTrack(); }
 function ttSetFilter(f){ _ttFilter=f; renderTaxTrack(); }
 function ttToggle(on){ if(!ME||ME.role!=='admin'){ toast('تفعيل/إيقاف هذه الميزة لمدير النظام فقط'); return; } dcur().taxTrack=on?1:0; setTimeout(function(){ applyPerms(); renderSupply(); },0); log('data','المشتريات',(on?'تفعيل':'إيقاف')+' متابعة الفواتير الضريبية في قسم '+deptName(db.activeDept)); commit(on?'تم تفعيل متابعة الفواتير الضريبية لهذا القسم':'تم الإيقاف'); renderTaxTrack(); }
+/* ===== وصول جزئي: تأكيد الأصناف المسعّرة فقط ويبقى غير المسعّر معلّقاً =====
+   تُقسَّم الفاتورة إلى فاتورتين لنفس المورد والتاريخ: الأولى بالأصناف المسعّرة (تُسجَّل «وصلت» بالرقم) والثانية بغير المسعّرة (تبقى «لم تصل»).
+   الكميات والمخزون ورصيد المورد لا تتغير (مجموع الفاتورتين = الأصلية). */
+function ttHasPriced(r){ return (r.lines||[]).some(function(l){ return +l.total>0; }); }
+function ttPackLines(r,lines){
+  var rate=(r.vatRate!=null&&r.vatRate!=='')?+r.vatRate:vatRate(), mode=r.vatMode||'add', net=0, vat=0, wt=0;
+  lines.forEach(function(l){ var t=+l.total||0; net+=t; wt+=(+l.units||0)*(+l.uw||0);
+    if(!l.noTax&&(l.vm||mode)!=='none') vat+=t*rate/100; });
+  return {net:round2(net),vat:mode==='none'?0:round2(vat),wt:wt};
+}
+function ttPartGot(id){
+  if(!guard('taxRecv','تأكيد وصول الفواتير الضريبية لمدير النظام أو الموظف المخوَّل فقط')) return;
+  var r=byId(db.purchases,id); if(!r||ttSt(r)!=='wait') return;
+  if(!periodGuard(r.date)) return;
+  var pl=(r.lines||[]).filter(function(l){ return +l.total>0; }), ul=(r.lines||[]).filter(function(l){ return !(+l.total>0); });
+  if(!pl.length||!ul.length){ toast('الفاتورة ليست جزئية التسعير — استخدم «وصلت»'); return; }
+  if((+r.paid||0)>0){ toast('على الفاتورة مبلغ مدفوع معها — عدّلها يدوياً بدل التقسيم'); return; }
+  var dp=String(r.date||'').split('-'), base=(+dp[2])+'/'+(+dp[1]), def=base, k=2;
+  while(docNoDup('p',def,r.id,r.supplierId)) def=base+'-'+(k++);
+  var no=prompt('رقم الفاتورة الضريبية للمورد «'+supName(r.supplierId)+'» — مشتريات '+r.date+'\nللأصناف المسعّرة ('+pl.length+') فقط. الأصناف بلا سعر ('+ul.length+') تبقى «لم تصل»:',def);
+  if(no===null) return; no=String(no).trim(); if(!no){ toast('أدخل رقم الفاتورة'); return; }
+  if(docNoDup('p',no,r.id,r.supplierId)&&!confirm('الرقم «'+no+'» مسجّل لفاتورة أخرى لنفس المورد — المتابعة؟')) return;
+  var old=JSON.parse(JSON.stringify(r)), n=JSON.parse(JSON.stringify(r));
+  var pk=ttPackLines(r,pl), uk=ttPackLines(r,ul);
+  n.id=uid(); n.lines=pl; n.total=pk.net; n.vat=pk.vat; n.weight=pk.wt; n.no=no; delete n.acc; delete n.paidAcct; n.paid=0;
+  n.tax={st:'got',no:no,at:nowTs(),by:ME?ME.name:''}; stampEdit(n,old);
+  r.lines=ul; r.total=uk.net; r.vat=uk.vat; r.weight=uk.wt; stampEdit(r,old);
+  db.purchases.push(n);
+  log('edit','المشتريات','وصول جزئي للفاتورة '+no+' — '+supName(r.supplierId)+' (مشتريات '+r.date+'): '+pl.length+' صنف مسعّر وصلت، و'+ul.length+' بلا سعر بقيت معلّقة');
+  commit('✅ وصل المسعّر برقم '+no+' — بقي '+ul.length+' صنف بلا سعر معلّقاً');
+  try{ renderTaxTrack(); }catch(e){}
+}
 function ttMarkGot(id){
   if(!guard('taxRecv','تأكيد وصول الفواتير الضريبية لمدير النظام أو الموظف المخوَّل فقط')) return; var r=byId(db.purchases,id); if(!r) return;
   if(!periodGuard(r.date)) return;
